@@ -9,6 +9,14 @@ const gmailClient = require('../../services/email/gmailClient');
 const { checkApplication } = require('../../services/email/confirmationEmailService');
 const { User, Application, EmailConnection } = require('../../models');
 
+// Times relative to now (an hour ago = "10:00:00"), so the 7-day and
+// tracking windows never run out under the test.
+const BASE = Date.now() - 60 * 60 * 1000;
+const at = (hms) => {
+  const [h, m, sec] = hms.split(':').map(Number);
+  return new Date(BASE + ((h - 10) * 3600 + m * 60 + sec) * 1000).toISOString();
+};
+
 let inbox = [];
 function fakeFetch(url) {
   const u = String(url);
@@ -35,8 +43,8 @@ describe('confirmation email tracking', () => {
       stage: 'AWAITING_CONFIRMATION_EMAIL',
       submissionStatus: 'SUBMISSION_CONFIRMED_BY_PORTAL',
       emailStatus: 'AWAITING_CONFIRMATION_EMAIL',
-      submitAttemptedAt: new Date('2026-12-10T10:00:00Z'),
-      submittedAt: new Date('2026-12-10T10:00:10Z'),
+      submitAttemptedAt: new Date(at('10:00:00')),
+      submittedAt: new Date(at('10:00:10')),
       emailTrackingStartedAt: new Date(),
       portalReference: 'IGA-1042',
       ...over,
@@ -53,8 +61,8 @@ describe('confirmation email tracking', () => {
 
   test('a passcode email and an account email are not taken as the confirmation', async () => {
     inbox = [
-      { id: 'm1', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Your one-time passcode', snippet: 'Your passcode is 123456', date: '2026-12-10T10:01:00Z' },
-      { id: 'm2', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Welcome! Your account is registered', snippet: 'You have registered', date: '2026-12-10T10:02:00Z' },
+      { id: 'm1', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Your one-time passcode', snippet: 'Your passcode is 123456', date: at('10:01:00') },
+      { id: 'm2', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Welcome! Your account is registered', snippet: 'You have registered', date: at('10:02:00') },
     ];
     const app = await mkApp();
     assert.equal(await checkApplication(app), null);
@@ -62,7 +70,7 @@ describe('confirmation email tracking', () => {
   });
 
   test('the real confirmation is matched and the dashboard state updated', async () => {
-    inbox.push({ id: 'm3', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Thank you for applying - Senior Software Engineer - Digital', snippet: 'We have received your application IGA-1042', date: '2026-12-10T10:06:00Z' });
+    inbox.push({ id: 'm3', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Thank you for applying - Senior Software Engineer - Digital', snippet: 'We have received your application IGA-1042', date: at('10:06:00') });
     const app = await Application.findOne({ user: user._id });
     const r = await checkApplication(app);
     assert.ok(r && r.score >= 0.6);
@@ -75,7 +83,7 @@ describe('confirmation email tracking', () => {
 
   test('two applications to the same company + a vague email = uncertain, not guessed', async () => {
     await Application.deleteMany({});
-    inbox = [{ id: 'm9', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Thank you for applying', snippet: 'We have received your application', date: '2026-12-10T10:06:00Z' }];
+    inbox = [{ id: 'm9', from: 'IndiGo Careers <noreply@goindigo.in>', subject: 'Thank you for applying', snippet: 'We have received your application', date: at('10:06:00') }];
     const a1 = await mkApp({ portalReference: null });
     await mkApp({ jobTitle: 'Data Analyst - Revenue Management', portalReference: null });
     const r = await checkApplication(a1);

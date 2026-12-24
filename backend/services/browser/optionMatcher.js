@@ -110,6 +110,33 @@ function matchGeneric(value, options) {
   return { option: null, confidence: 0, reason: `No option matches "${value}"` };
 }
 
+// Degree levels: a profile says "B.Tech", the list says "Bachelor's degree".
+// `option` names the level in words; `short` are the abbreviations a list may
+// use instead (tried only when no option names the level).
+const DEGREE_LEVELS = [
+  { level: 'doctorate', value: /\bph ?d\b|\bdoctor(ate|al)\b|\bd ?phil\b/, option: /\bdoctor(ate|al)?\b|\bph ?d\b/, short: /^d ?phil\b/ },
+  { level: 'master', value: /\bmaster|\bpost ?grad|^(m ?tech|m ?e|m ?sc|m ?s|m ?a|m ?com|mca|m ?arch|m ?pharm|pgdm|pg)\b/, option: /\bmaster|\bpost ?grad/, short: /^(ms|ma|msc|m ?tech|me|mca)\b/ },
+  { level: 'bachelor', value: /\bbachelor|\bunder ?grad|^(b ?tech|b ?e|b ?sc|b ?s|b ?a|b ?com|bca|bba|b ?arch|b ?pharm|llb|mbbs)\b/, option: /\bbachelor|\bunder ?grad/, short: /^(bs|ba|bsc|b ?tech|be|bca|bba|b ?com)\b/ },
+  { level: 'associate', value: /\bassociate/, option: /\bassociate/, short: null },
+  { level: 'diploma', value: /\bdiploma\b|\bpolytechnic\b/, option: /\bdiploma\b/, short: null },
+  { level: 'school', value: /\bhigh school\b|\bsecondary\b|\b12th\b|\bhsc\b|\bintermediate\b|\bged\b/, option: /\bhigh school\b|\bsecondary\b|\bged\b/, short: null },
+];
+
+function matchDegree(value, options) {
+  const generic = matchGeneric(value, options);
+  if (generic.option) return generic;
+  const v = normalizeOption(value);
+  const lvl = DEGREE_LEVELS.find((l) => l.value.test(v));
+  if (!lvl) return { option: null, confidence: 0, reason: `No option matches "${value}"` };
+  let hits = options.filter((o) => lvl.option.test(optionText(o)));
+  if (!hits.length && lvl.short) hits = options.filter((o) => lvl.short.test(optionText(o)));
+  if (!hits.length) return { option: null, confidence: 0, reason: `No ${lvl.level}'s option for "${value}"` };
+  // "Bachelor's degree" over "Bachelor's (in progress)": the plainest one
+  const sorted = hits.slice().sort((a, b) => optionText(a).length - optionText(b).length);
+  if (sorted.length > 1 && optionText(sorted[1]).length === optionText(sorted[0]).length) return { option: null, confidence: 0, reason: `Several ${lvl.level}'s options` };
+  return { option: sorted[0], confidence: 0.9, reason: `"${value}" is a ${lvl.level}'s degree` };
+}
+
 // "30" days -> "30 Days" / "1 Month" / "Immediate"
 function matchNoticePeriod(days, options) {
   const d = Number(days);
@@ -140,6 +167,8 @@ function matchOption(value, options, kind = 'generic') {
       return matchCountry(value, options);
     case 'notice':
       return matchNoticePeriod(value, options);
+    case 'degree':
+      return matchDegree(value, options);
     case 'yesno': {
       const v = value === true || value === 'true' ? 'yes' : value === false || value === 'false' ? 'no' : value;
       const syn = matchWithSynonyms(v, options);

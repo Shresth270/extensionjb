@@ -28,6 +28,19 @@ function inspectPageInBrowser(opts) {
     return r.width > 0 && r.height > 0;
   };
   const textOf = (el) => (el ? clean(el.innerText || el.textContent || '') : '');
+  // A choice drawn by its children or its label can itself have no size
+  // (a zero-size host with an absolutely placed circle): it is shown when it
+  // is not hidden and its label, row or drawing is.
+  const choiceShown = (el) => {
+    if (isVisible(el)) return true;
+    if (!el || !el.isConnected || el.closest('[hidden]')) return false;
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ visibilityProperty: true })) return false;
+    const st = window.getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden') return false;
+    if (Array.from(el.children).some(isVisible)) return true;
+    const host = el.closest('label') || el.parentElement;
+    return Boolean(host && isVisible(host) && clean(host.innerText || host.textContent || '').length < 300);
+  };
 
   const HEADING_SELECTOR =
     'h1,h2,h3,h4,h5,h6,legend,[role="heading"],.section-title,.sectionTitle,.section-header,.sectionHeader,.panel-title,.form-section-title';
@@ -58,7 +71,7 @@ function inspectPageInBrowser(opts) {
         currentSection = t;
         headings.push({ text: t, level: node.tagName });
       }
-    } else if (node.matches && node.matches('input,select,textarea,[role="combobox"],[role="radiogroup"],[contenteditable="true"],button,a,[role="button"]')) {
+    } else if (node.matches && node.matches('input,select,textarea,[role="combobox"],[role="radiogroup"],[role="radio"],[contenteditable="true"],button,a,[role="button"]')) {
       sectionOf.set(node, currentSection);
     } else if (node.matches && node.matches('p,.instruction,.instructions,.help-text,.helptext,.note,.form-note,small') && isVisible(node)) {
       const t = textOf(node);
@@ -69,17 +82,42 @@ function inspectPageInBrowser(opts) {
     node = walker.nextNode();
   }
 
+  // Text of the elements an aria-labelledby points at. Libraries such as MUI
+  // and Headless UI list the control itself there, and the control shows the
+  // chosen value: that part is skipped so the label stays the same whether
+  // or not a value is chosen.
+  // Words of the elements an aria-labelledby names. The element itself is
+  // skipped (MUI names its own value). Inside the element, Material selects
+  // name their floating label and then their chosen-value text: of two or
+  // more such inner nodes the last one is the value and is skipped.
+  const innerLabelNodes = (ids, self) => {
+    if (!self) return [];
+    const named = String(ids || '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => document.getElementById(id))
+      .filter((n) => n && n !== self);
+    // with a label outside, the inner ones show the value
+    if (named.some((n) => !self.contains(n))) return [];
+    return named.length >= 2 ? named.slice(0, -1) : named;
+  };
+  const textByIds = (ids, self) => {
+    const keepInner = new Set(innerLabelNodes(ids, self));
+    return clean(
+      String(ids || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((id) => document.getElementById(id))
+        .filter((n) => n && n !== self && (!(self && self.contains(n)) || keepInner.has(n)))
+        .map((n) => textOf(n))
+        .join(' ')
+    );
+  };
+
   // ---- label resolution, most specific first
   const labelFor = (el) => {
-    const byIds = (ids) =>
-      clean(
-        ids
-          .split(/\s+/)
-          .map((id) => textOf(document.getElementById(id)))
-          .join(' ')
-      );
     if (el.getAttribute('aria-labelledby')) {
-      const t = byIds(el.getAttribute('aria-labelledby'));
+      const t = textByIds(el.getAttribute('aria-labelledby'), el);
       if (t) return t;
     }
     if (el.id) {
@@ -203,7 +241,7 @@ function inspectPageInBrowser(opts) {
     if (!host) return;
     proxyOf.set(sel, host);
     skipProxy.add(host);
-    host.querySelectorAll('input,[role="combobox"],[contenteditable="true"]').forEach((x) => skipProxy.add(x));
+    host.querySelectorAll('input,[role="combobox"],[contenteditable="true"],[aria-haspopup]').forEach((x) => skipProxy.add(x));
   });
   // Choices of a custom dropdown that are already in the page (often hidden
   // until opened): via aria-controls / aria-owns.
@@ -234,25 +272,315 @@ function inspectPageInBrowser(opts) {
   // Instructions shown with the field's section ("enter NA if none").
   const notesFor = (section) => (sectionNotes[section] || []).join(' ').slice(0, 600) || null;
 
+  // Shown text of a choice control without icon glyphs or zero-width spaces.
+  const shownChoice = (s) => clean(String(s || '').replace(/[\u200B-\u200D\uFEFF\uE000-\uF8FF]/g, ''));
+  const isPlaceholder = (t) => PLACEHOLDER_OPTION.test(clean(String(t || '').replace(/[.…:]+$/, '')));
+
+  // The words next to one radio button: its own label, or the text right
+  // after it ("<input type=radio> <span>Yes</span>").
+  const radioOptionLabel = (r) => {
+    if (r.getAttribute('aria-label')) return clean(r.getAttribute('aria-label'));
+    if (r.getAttribute('aria-labelledby')) {
+      const t = textByIds(r.getAttribute('aria-labelledby'), r);
+      if (t) return t;
+    }
+    if (r.id) {
+      const lab = document.querySelector(`label[for="${CSS.escape(r.id)}"]`);
+      if (lab && textOf(lab)) return textOf(lab);
+    }
+    const wrap = r.closest('label');
+    if (wrap) {
+      const clone = wrap.cloneNode(true);
+      clone.querySelectorAll('input,select,textarea,option').forEach((c) => c.remove());
+      const t = clean(clone.textContent);
+      if (t) return t;
+    }
+    let n = r.nextSibling;
+    for (let hops = 0; n && hops < 3; hops += 1, n = n.nextSibling) {
+      if (n.nodeType === 3 && clean(n.textContent)) return clean(n.textContent);
+      if (n.nodeType === 1) {
+        if (n.matches('input,select,textarea') || n.querySelector('input[type="radio"]')) break;
+        const t = textOf(n);
+        if (t && t.length < 80) return t;
+      }
+    }
+    const p = r.parentElement;
+    if (p && p.querySelectorAll('input[type="radio"]').length === 1) {
+      const t = textOf(p);
+      if (t && t.length < 80) return t;
+    }
+    return r.value;
+  };
+
+  // The question a group of choices answers, when the group itself has no
+  // aria label or legend: the label-like text just before its first choice
+  // inside the same field box.
+  const questionBefore = (box, items) => {
+    if (!box) return '';
+    const first = items[0];
+    const candidates = Array.from(box.querySelectorAll('label,span,p,div,strong,b,h4,h5,h6'));
+    let best = '';
+    for (const n of candidates) {
+      if (items.some((i) => n.contains(i) || i.contains(n))) continue;
+      if (n.querySelector('input,select,textarea,[role="radio"],button')) continue;
+      if (!(n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (n.htmlFor && items.some((i) => i.id === n.htmlFor)) continue;
+      const t = textOf(n);
+      if (t && t.length < 200) best = t; // the last one before the choices wins
+    }
+    return best;
+  };
+
+  // ---- question boxes (Google Forms, Microsoft Forms, Typeform-style pages):
+  // one box per question with a title, and controls whose own label is a
+  // generic word ("Date", "Your answer", "Choose").
+  const TITLE_SEL = '[role="heading"],legend,h1,h2,h3,h4,h5,h6';
+  const GENERIC_LABEL = /^(date|time|your answer|answer|short answer|long answer|response|choose|select|other|hour|minutes?|month|day|year|dd|mm|yyyy|hh|am\/pm|text|value|unlabelled field|choice|option|enter (your )?answer|type (your )?answer( here)?)$/i;
+  const machineLike = (t) => !/\s/.test(t) && /[\d._[\]-]/.test(t);
+  // How many questions a box holds (a radio / tick group counts as one).
+  const questionsIn = (box) => {
+    const inputs = Array.from(box.querySelectorAll('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]),select,textarea,[role="listbox"],[role="combobox"]:not(input)'));
+    const groups = box.querySelector('[role="radio"],input[type="radio"]') ? 1 : 0;
+    const ticks = box.querySelector('[role="checkbox"],input[type="checkbox"]') ? 1 : 0;
+    return inputs.length + groups + ticks;
+  };
+  // The title of the question a control belongs to: the nearest heading
+  // before it inside a box that holds just that question.
+  // A box that holds one question (Google Forms list items, fieldsets, ARIA groups).
+  const QUESTION_BOX = '[role="listitem"],fieldset,[role="group"],[role="radiogroup"],[data-automation-id="questionItem"]';
+  const questionTitle = (el) => {
+    let cur = el.parentElement;
+    for (let i = 0; cur && i < 10 && cur !== document.body && cur !== document.documentElement; i += 1, cur = cur.parentElement) {
+      const titles = Array.from(cur.querySelectorAll(TITLE_SEL)).filter((h) => !h.contains(el) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && textOf(h));
+      if (titles.length) {
+        const h = titles[0];
+        const questionBox = cur.matches(QUESTION_BOX);
+        // a section with a heading and several fields is not one question
+        if (titles.length > 1 || questionsIn(cur) > (questionBox ? 4 : 2)) return null;
+        if (!questionBox && h.getAttribute('role') !== 'heading' && h.tagName !== 'LEGEND') return null;
+        return { text: textOf(h).slice(0, 300), box: cur, heading: h };
+      }
+    }
+    return null;
+  };
+  // Required marks a page may use besides the required attribute: a star in
+  // the title (also one drawn by CSS), a "Required question" label, a
+  // "required" class, or a "This is a required question" error line.
+  const REQUIRED_MARK = '[aria-label="Required question" i],[aria-label="required" i],abbr[title*="required" i],.required-asterisk,.asterisk,[class*="RequiredAsterisk"],[class*="required-mark" i]';
+  const starAfter = (n) => {
+    try {
+      return /\*/.test(getComputedStyle(n, '::after').content || '') || /\*/.test(getComputedStyle(n, '::before').content || '');
+    } catch {
+      return false;
+    }
+  };
+  const boxRequired = (box, title) => {
+    if (!box) return false;
+    if (title && (/\*/.test(textOf(title)) || starAfter(title) || title.querySelector(REQUIRED_MARK))) return true;
+    if (box.querySelector(REQUIRED_MARK)) return true;
+    const alerts = Array.from(box.querySelectorAll('[role="alert"],.error,.error-message,.invalid-feedback')).map((n) => textOf(n));
+    return alerts.some((t) => /\brequired\b|mandatory|cannot be (left )?(blank|empty)|please (select|choose|fill|answer)/i.test(t));
+  };
+  const labelRequired = (el) => {
+    const lab = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : el.closest('label');
+    return Boolean(lab && (/\b(required|mandatory)\b/i.test(lab.className || '') || starAfter(lab) || lab.querySelector(REQUIRED_MARK)));
+  };
+
+  // A file input's purpose from what surrounds it, when its own label is a
+  // generic word ("Attach", "Browse", "Upload").
+  const GENERIC_FILE_LABEL = /^(files?|uploads?|upload (a )?(file|document)|browse|attach(ment)?s?|choose (a )?file|select (a )?files?|drop.*|drag.*|input|documents?|unlabelled field)$/i;
+  const nearText = (el) => {
+    let cur = el.parentElement;
+    for (let i = 0; cur && i < 4; i += 1, cur = cur.parentElement) {
+      const t = textOf(cur);
+      if (t && t.length >= 3 && t.length <= 300) return t;
+    }
+    return '';
+  };
+  const fileLabel = (el, label) => {
+    const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const own = fold([label, el.name, el.id, el.getAttribute('data-automation-id'), el.getAttribute('data-testid'), el.getAttribute('data-qa'), describedBy(el)].filter(Boolean).join(' '));
+    if (/resume|\bcv\b|curriculum|cover/i.test(fold(label)) && !GENERIC_FILE_LABEL.test(label || '')) return label;
+    for (const ctx of [own, fold(sectionOf.get(el) || ''), fold(nearText(el))]) {
+      if (/cover/i.test(ctx)) return 'Cover letter';
+      if (/resume|\bcv\b|curriculum vitae|bio-?data/i.test(ctx)) return 'Resume';
+    }
+    return label;
+  };
+
   // ---- collect fields
   const fields = [];
   let fi = 0;
   const seenRadioGroups = new Set();
-  const controls = Array.from(document.querySelectorAll('input,select,textarea,[role="combobox"]:not(input):not(select),[contenteditable="true"]'));
+  const seenCustomGroups = new Set();
+  const rich = Boolean(options.richWidgets);
+  const CONTROL_SELECTOR =
+    'input,select,textarea,[role="combobox"]:not(input):not(select),[contenteditable="true"]' +
+    (rich
+      ? ',[aria-haspopup="listbox"]:not(input):not(select):not([role="combobox"]),[role="radio"]:not(input),[role="checkbox"]:not(input),button[aria-pressed],[role="listbox"]:not(select)'
+      : '');
+  const controls = Array.from(document.querySelectorAll(CONTROL_SELECTOR));
 
   for (const el of controls) {
     if (skipProxy.has(el)) continue;
     const tag = el.tagName.toLowerCase();
-    const type = (el.getAttribute('type') || (tag === 'input' ? 'text' : tag)).toLowerCase();
+
+    // Radios and tick boxes drawn with divs (role="radio" / role="checkbox",
+    // as on Google Forms), and Yes / No toggle buttons.
+    const role = el.getAttribute('role');
+    if (rich && tag !== 'input' && (role === 'radio' || role === 'checkbox' || el.hasAttribute('aria-pressed'))) {
+      const toggle = role !== 'radio' && role !== 'checkbox';
+      const itemSel = toggle ? ':scope > button[aria-pressed]' : `[role="${role}"]:not(input)`;
+      // The group: role="radiogroup" / "group" / "list", else the nearest box
+      // holding two or more of these inside one question.
+      let group = null;
+      if (toggle) group = el.parentElement;
+      else {
+        group = el.closest(role === 'radio' ? '[role="radiogroup"]' : '[role="group"],[role="list"]');
+        // a list of questions is not one question's choices
+        if (group && (group.querySelectorAll(itemSel).length > 40 || group.querySelectorAll(TITLE_SEL).length > 1)) group = null;
+        if (!group) {
+          let cur = el.parentElement;
+          for (let i = 0; cur && i < 8 && cur !== document.body; i += 1, cur = cur.parentElement) {
+            if (cur.querySelectorAll(TITLE_SEL).length > 1) break;
+            if (cur.querySelectorAll(itemSel).length >= 2) {
+              group = cur;
+              break;
+            }
+          }
+        }
+        if (!group) group = el.parentElement;
+      }
+      if (!group || seenCustomGroups.has(group) || !(toggle ? isVisible(el) : choiceShown(el))) continue;
+      seenCustomGroups.add(group);
+      // real inputs inside: read as inputs (not the hidden copies some libraries add for form posts)
+      if (!toggle && group.querySelector(`input[type="${role}"]:not([aria-hidden="true"])`)) continue;
+      const items = Array.from(group.querySelectorAll(itemSel)).filter(toggle ? isVisible : choiceShown);
+      // tick boxes outside a form or a question (cookie settings, filters) are not questions
+      if (role === 'checkbox' && !el.closest('form') && !questionTitle(group)) continue;
+      if (toggle && (items.length < 2 || items.length > 6 || group.closest('[role="toolbar"]') || items.some((b) => textOf(b).length < 2 || textOf(b).length > 40))) continue;
+      if (!items.length) continue;
+      const q = questionTitle(group);
+      const box = (q && q.box) || group.closest('fieldset,[role="listitem"],.form-group,.field,.form-field,.form-row') || group.parentElement;
+      let label = '';
+      if (group.getAttribute('aria-labelledby')) label = textByIds(group.getAttribute('aria-labelledby'), group);
+      if (!label && group.getAttribute('aria-label') && !GENERIC_LABEL.test(clean(group.getAttribute('aria-label')))) label = clean(group.getAttribute('aria-label'));
+      if (!label && q) label = q.text;
+      if (!label && box) {
+        const lg = box.querySelector('legend,.label,.field-label,.control-label,.group-label');
+        if (lg && !items.some((i) => lg.contains(i))) label = textOf(lg);
+      }
+      if (!label) label = questionBefore(box, items);
+      // a single tick box is labelled by its own words ("I agree to …")
+      const single = role === 'checkbox' && items.length === 1;
+      const optLabel = (b) => clean(b.getAttribute('aria-label') || b.getAttribute('data-answer-value') || textOf(b) || b.getAttribute('data-value'));
+      if (single) label = optLabel(items[0]) || label;
+      if (!label) label = 'Choice';
+      const onAttr = toggle ? 'aria-pressed' : 'aria-checked';
+      const on = items.filter((b) => b.getAttribute(onAttr) === 'true');
+      const required =
+        group.getAttribute('aria-required') === 'true' || items.some((b) => b.getAttribute('aria-required') === 'true') || /\*/.test(label) || boxRequired(box, q && q.heading)
+          ? true
+          : usesStarMarkers
+            ? false
+            : null;
+      fi += 1;
+      const id = stamp(items[0], 'f');
+      items.forEach((b) => b.setAttribute('data-jm-field', id));
+      const base = {
+        jmId: id,
+        label,
+        name: null,
+        htmlId: null,
+        placeholder: null,
+        required,
+        section: sectionOf.get(items[0]) || sectionOf.get(group) || 'General',
+        hint: describedBy(group) || null,
+        sectionNote: notesFor(sectionOf.get(items[0]) || 'General'),
+        error: null,
+        disabled: items.every((b) => b.disabled || b.getAttribute('aria-disabled') === 'true'),
+        cssPath: cssPath(items[0]),
+      };
+      if (role === 'checkbox') {
+        fields.push(
+          single
+            ? { ...base, controlType: 'checkbox', customCheck: true, options: [], value: on.length ? 'true' : 'false' }
+            : {
+                ...base,
+                controlType: 'multiselect',
+                customCheck: true,
+                options: items.map((b) => ({ label: optLabel(b), value: b.getAttribute('data-answer-value') || b.getAttribute('data-value') || optLabel(b) })),
+                value: on.map(optLabel).join(', ') || null,
+              }
+        );
+      } else {
+        fields.push({
+          ...base,
+          controlType: 'radio',
+          customRadio: toggle ? 'pressed' : 'checked',
+          options: items.map((b) => ({ label: optLabel(b), value: b.getAttribute('data-value') || optLabel(b) })),
+          value: on.length ? optLabel(on[0]) : null,
+        });
+      }
+      continue;
+    }
+
+    // A list box that shows one choice and opens a list (Google Forms dropdowns).
+    if (rich && role === 'listbox' && tag !== 'select') {
+      const referenced = el.id && document.querySelector(`[aria-controls~="${CSS.escape(el.id)}"],[aria-owns~="${CSS.escape(el.id)}"]`);
+      if (referenced || !(el.hasAttribute('aria-expanded') || el.hasAttribute('aria-haspopup')) || !isVisible(el)) continue;
+      const opts = Array.from(el.querySelectorAll('[role="option"]'))
+        .map((o) => ({ label: clean(o.getAttribute('aria-label') || o.textContent), value: o.getAttribute('data-value') || clean(o.textContent) }))
+        .filter((o) => o.label && !isPlaceholder(o.label) && o.value !== '');
+      const chosen = el.querySelector('[role="option"][aria-selected="true"]');
+      const shown = chosen ? clean(chosen.getAttribute('aria-label') || chosen.textContent) : '';
+      const q = questionTitle(el);
+      let label = el.getAttribute('aria-labelledby') ? textByIds(el.getAttribute('aria-labelledby'), el) : '';
+      if (!label && el.getAttribute('aria-label') && !GENERIC_LABEL.test(clean(el.getAttribute('aria-label')))) label = clean(el.getAttribute('aria-label'));
+      if (!label && q) label = q.text;
+      if (!label) label = labelFor(el) || 'Choose';
+      fi += 1;
+      const id = stamp(el, 'f');
+      fields.push({
+        jmId: id,
+        controlType: 'combobox',
+        customListbox: true,
+        label,
+        name: null,
+        htmlId: el.id || null,
+        placeholder: null,
+        required: el.getAttribute('aria-required') === 'true' || /\*/.test(label) || boxRequired(q && q.box, q && q.heading) ? true : usesStarMarkers ? false : null,
+        options: opts,
+        value: shown && !isPlaceholder(shown) ? shown : null,
+        section: sectionOf.get(el) || 'General',
+        hint: describedBy(el) || null,
+        sectionNote: notesFor(sectionOf.get(el) || 'General'),
+        error: null,
+        disabled: el.getAttribute('aria-disabled') === 'true',
+        optionsUnknown: opts.length === 0,
+        cssPath: cssPath(el),
+      });
+      continue;
+    }
+
+    // A button that opens a list (Workday, Headless UI, MUI v4) is a dropdown.
+    const listButton = rich && tag !== 'input' && tag !== 'select' && el.getAttribute('aria-haspopup') === 'listbox' && el.getAttribute('role') !== 'combobox';
+    const type = listButton ? 'combobox' : (el.getAttribute('type') || (tag === 'input' ? 'text' : tag)).toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search'].includes(type)) continue;
     const isFile = type === 'file';
     const visible = isVisible(el) || proxyOf.has(el);
     // Custom-styled radios/checkboxes/file inputs are often visually hidden
     // with a visible label instead; keep them if their label is visible.
     const proxyVisible =
-      !visible && ['radio', 'checkbox', 'file'].includes(type) && el.id && isVisible(document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+      !visible &&
+      ['radio', 'checkbox', 'file'].includes(type) &&
+      ((el.id && isVisible(document.querySelector(`label[for="${CSS.escape(el.id)}"]`))) ||
+        // styled choices: the real input is hidden inside its visible label or row
+        (rich && (type === 'radio' || type === 'checkbox') && !el.closest('[aria-hidden="true"]') && choiceShown(el)));
     if (!visible && !proxyVisible && !isFile) continue;
-    if (isFile && !visible && !proxyVisible && !el.closest('form')) continue;
+    // Upload widgets hide their file input inside a visible drop area.
+    const hostVisible = isFile && rich && Boolean(el.parentElement) && isVisible(el.parentElement);
+    if (isFile && !visible && !proxyVisible && !hostVisible && !el.closest('form')) continue;
 
     if (type === 'radio') {
       const groupName = el.name || `__radio_${fi}`;
@@ -273,13 +601,17 @@ function inspectPageInBrowser(opts) {
         const tr = el.closest('tr');
         if (tr && tr.cells && tr.cells.length > 1 && !tr.cells[0].contains(el)) label = textOf(tr.cells[0]);
       }
+      if (!label && groupContainer) label = questionBefore(groupContainer, radios);
       // Div layouts: label element just before the group's container
       if (!label && groupContainer && groupContainer.previousElementSibling) {
         const t = textOf(groupContainer.previousElementSibling);
         if (t && t.length < 200) label = t;
       }
+      // a question box (Google-style forms): its title
+      const rq = rich ? questionTitle(groupContainer || el) : null;
+      if (rq && (!label || GENERIC_LABEL.test(clean(label.replace(/\*/g, ''))))) label = rq.text;
       if (!label) label = el.name || 'Choice';
-      const opts = radios.map((r) => ({ label: labelFor(r) || r.value, value: r.value }));
+      const opts = radios.map((r) => ({ label: radioOptionLabel(r), value: r.value }));
       fi += 1;
       const id = stamp(el, 'f');
       radios.forEach((r) => r.setAttribute('data-jm-field', id));
@@ -291,9 +623,9 @@ function inspectPageInBrowser(opts) {
         name: el.name || null,
         htmlId: null,
         placeholder: null,
-        required: radios.some((r) => r.required) || /\*/.test(label) ? true : usesStarMarkers ? false : null,
+        required: radios.some((r) => r.required || r.getAttribute('aria-required') === 'true') || /\*/.test(label) || (rq && boxRequired(rq.box, rq.heading)) ? true : usesStarMarkers ? false : null,
         options: opts,
-        value: checked ? labelFor(checked) || checked.value : null,
+        value: checked ? radioOptionLabel(checked) : null,
         section: sectionOf.get(el) || 'General',
         hint: groupContainer ? describedBy(groupContainer) || null : null,
         sectionNote: notesFor(sectionOf.get(el) || 'General'),
@@ -304,11 +636,24 @@ function inspectPageInBrowser(opts) {
       continue;
     }
 
-    const label = labelFor(el);
+    let label = labelFor(el);
+    let question = null;
+    let otherFor = false;
+    if (rich && !isFile) {
+      question = questionTitle(el);
+      const bare = clean(String(label || '').replace(/\*/g, ''));
+      // The "Other:" box of a choice question belongs to that question.
+      if (/^other\b.{0,12}$/i.test(bare) && question && question.box.querySelector('[role="radio"],[role="checkbox"],input[type="radio"],input[type="checkbox"]')) otherFor = true;
+      else if (question && (!bare || GENERIC_LABEL.test(bare) || machineLike(bare) || bare === clean(el.getAttribute('placeholder') || ''))) {
+        const sub = /^(time|hour|minutes?|am\/pm|hh)$/i.test(bare) ? ` (${bare})` : '';
+        label = `${question.text}${sub}`;
+      }
+    }
+    if (isFile && rich) label = fileLabel(el, label);
     let controlType = type;
     if (tag === 'select') controlType = el.multiple ? 'multiselect' : 'select';
     else if (tag === 'textarea') controlType = 'textarea';
-    else if (el.getAttribute('role') === 'combobox' && tag !== 'input') controlType = 'combobox';
+    else if ((el.getAttribute('role') === 'combobox' || listButton) && tag !== 'input') controlType = 'combobox';
     else if (el.getAttribute('contenteditable') === 'true') controlType = 'contenteditable';
     else if (tag === 'input' && ['text', 'search'].includes(type) && !el.getAttribute('list') && dropdownLike(el)) controlType = 'combobox';
     // \bdate\b so "Candidate Full Name" is not mistaken for a date field
@@ -335,9 +680,22 @@ function inspectPageInBrowser(opts) {
     else if (controlType === 'contenteditable') value = textOf(el) || null;
     else if (controlType === 'combobox' && tag !== 'input') {
       const inner = el.querySelector('input');
-      const shown = inner ? inner.value : clean(el.getAttribute('aria-valuetext') || textOf(el));
-      value = shown && !PLACEHOLDER_OPTION.test(shown) ? shown : null;
+      // the box's text without its own floating label ("Degree*")
+      let boxText = textOf(el);
+      for (const n of innerLabelNodes(el.getAttribute('aria-labelledby'), el)) boxText = boxText.replace(textOf(n), ' ');
+      const shown = shownChoice(inner ? inner.value : el.getAttribute('aria-valuetext') || boxText);
+      value = shown && !isPlaceholder(shown) && !/^\*?$/.test(shown) ? shown : null;
     } else value = el.value === '' ? null : el.value;
+
+    // A dropdown labelled by its own text ("Country Select One Required",
+    // "Gender Female"): keep only the question.
+    if (controlType === 'combobox' && label) {
+      let tidy = label;
+      if (value && tidy.length > value.length && tidy.toLowerCase().includes(value.toLowerCase())) tidy = clean(tidy.replace(new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' '));
+      tidy = clean(tidy.replace(/\b(select one|select an option|please select|choose one)\b/gi, ' '));
+      if (/\brequired$/i.test(tidy) && !/\*/.test(tidy)) tidy = `${clean(tidy.replace(/\brequired$/i, ''))} *`;
+      if (tidy) label = tidy;
+    }
 
     fi += 1;
     const id = stamp(el, 'f');
@@ -357,7 +715,12 @@ function inspectPageInBrowser(opts) {
       htmlId: el.id || null,
       placeholder: el.getAttribute('placeholder') || null,
       autocomplete: el.getAttribute('autocomplete') || null,
-      required: requiredFlag(el, rawLabelText(el)),
+      required: rich
+        ? el.required || el.getAttribute('aria-required') === 'true' || /\*|\(required\)|\bmandatory\b/i.test(label) || labelRequired(el) || (question && boxRequired(question.box, question.heading))
+          ? true
+          : requiredFlag(el, rawLabelText(el))
+        : requiredFlag(el, rawLabelText(el)),
+      otherFor: otherFor || undefined,
       options,
       value,
       section: sectionOf.get(el) || 'General',
@@ -377,6 +740,12 @@ function inspectPageInBrowser(opts) {
       sectionNote: notesFor(sectionOf.get(el) || 'General'),
       cssPath: cssPath(el),
     });
+  }
+
+  if (rich) {
+    const files = fields.filter((f) => f.controlType === 'file');
+    const docAccept = (a) => !a || /pdf|doc|rtf|txt|\*/i.test(a);
+    if (files.length === 1 && GENERIC_FILE_LABEL.test(files[0].label) && docAccept(files[0].accept)) files[0].label = 'Resume';
   }
 
   // ---- buttons and links that act like buttons

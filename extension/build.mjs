@@ -38,7 +38,8 @@ const browserBuilds = [
   { entryPoints: [path.join(src, 'background.js')], outfile: path.join(dist, 'background.js'), format: 'iife' },
   { entryPoints: [path.join(src, 'content', 'index.js')], outfile: path.join(dist, 'content.js'), format: 'iife' },
   { entryPoints: [path.join(src, 'popup', 'popup.js')], outfile: path.join(dist, 'popup', 'popup.js'), format: 'iife' },
-  { entryPoints: [path.join(src, 'options', 'options.js')], outfile: path.join(dist, 'options', 'options.js'), format: 'iife' },
+  // ES module: the PDF reader (pdf.js) is one
+  { entryPoints: [path.join(src, 'options', 'options.js')], outfile: path.join(dist, 'options', 'options.js'), format: 'esm' },
 ];
 // The same engine for the Node tests.
 const testBuild = { entryPoints: [path.join(src, 'engine', 'testEntry.js')], outfile: path.join(here, 'build', 'engine.cjs'), format: 'cjs', platform: 'node', target: ['node18'] };
@@ -52,6 +53,10 @@ async function copyStatic() {
   await cp(path.join(src, 'content', 'marks.css'), path.join(dist, 'content', 'marks.css'));
   for (const f of ['popup.html', 'popup.css']) await cp(path.join(src, 'popup', f), path.join(dist, 'popup', f));
   for (const f of ['options.html', 'options.css']) await cp(path.join(src, 'options', f), path.join(dist, 'options', f));
+  // pdf.js worker and character maps, used to read resume PDFs on the profile page
+  const pdfjs = path.join(here, 'node_modules', 'pdfjs-dist');
+  await cp(path.join(pdfjs, 'build', 'pdf.worker.min.mjs'), path.join(dist, 'options', 'pdf.worker.min.mjs'));
+  await cp(path.join(pdfjs, 'cmaps'), path.join(dist, 'options', 'cmaps'), { recursive: true });
 }
 
 if (watch) {

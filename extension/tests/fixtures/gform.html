@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data Management Intern — Application (test copy of a Google Form)</title>
+<style>
+  body { font-family: Roboto, Arial, sans-serif; background: #f0ebf8; margin: 0; }
+  .wrap { max-width: 680px; margin: 12px auto; }
+  .card { background: #fff; border: 1px solid #dadce0; border-radius: 8px; padding: 20px 24px; margin-bottom: 12px; }
+  .req { color: #d93025; }
+  .hint { color: #5f6368; font-size: 13px; margin: 6px 0; }
+  .opt { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .opt label { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .r { width: 20px; height: 20px; border: 2px solid #5f6368; border-radius: 50%; box-sizing: border-box; cursor: pointer; }
+  .r[aria-checked='true'] { border-color: #673ab7; background: radial-gradient(#673ab7 40%, transparent 45%); }
+  .c { width: 18px; height: 18px; border: 2px solid #5f6368; border-radius: 2px; box-sizing: border-box; cursor: pointer; }
+  .c[aria-checked='true'] { background: #673ab7; border-color: #673ab7; }
+  .scale { display: flex; align-items: flex-end; gap: 22px; margin-top: 10px; }
+  .scale label { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+  .lb { position: relative; display: inline-block; min-width: 200px; border: 1px solid #dadce0; border-radius: 4px; padding: 10px 12px; cursor: pointer; margin-top: 8px; }
+  .lb .main [role='option'] { display: none; }
+  .lb .main [role='option'][aria-selected='true'] { display: block; }
+  .pop { position: absolute; left: 0; top: 0; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); z-index: 5; min-width: 200px; }
+  .pop [role='option'] { padding: 8px 12px; }
+  .pop [role='option']:hover { background: #eee; }
+  .alert { color: #d93025; font-size: 12px; min-height: 0; }
+  .btn { display: inline-block; border: 1px solid #dadce0; border-radius: 4px; padding: 8px 16px; color: #673ab7; cursor: pointer; background: #fff; }
+  .dlg { position: fixed; top: 60px; left: 60px; right: 60px; bottom: 60px; background: #fff; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4); z-index: 10; }
+  .dlg iframe { width: 100%; height: 100%; border: 0; }
+  input[type='text'], input[type='email'], input[type='date'] { border: 0; border-bottom: 1px solid #dadce0; padding: 6px 0; font-size: 14px; width: 60%; margin-top: 8px; }
+  .chip { display: inline-block; border: 1px solid #dadce0; border-radius: 16px; padding: 4px 12px; margin-top: 8px; }
+  .floating { color: #5f6368; font-size: 12px; margin-top: 8px; }
+  /* a radio whose host has no size: the circle is an absolutely placed child */
+  .z { position: relative; display: inline-block; width: 0; height: 0; cursor: pointer; }
+  .z > .zc { position: absolute; left: 0; top: -11px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #5f6368; box-sizing: border-box; }
+  .z[aria-checked='true'] > .zc { border-color: #673ab7; background: radial-gradient(#673ab7 40%, transparent 45%); }
+  .zrow { display: flex; align-items: center; gap: 34px; margin: 14px 0; padding-left: 2px; }
+  /* native radios hidden for styling, inside their labels */
+  .nat { display: flex; align-items: center; gap: 12px; margin: 10px 0; cursor: pointer; }
+  .nat input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+  .nat .ring { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #5f6368; box-sizing: border-box; }
+  .nat input:checked + .ring { border-color: #673ab7; background: radial-gradient(#673ab7 40%, transparent 45%); }
+  .inpage { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); width: 420px; background: #fff; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4); z-index: 10; padding: 20px; }
+  .inpage .dz { border: 2px dashed #aaa; padding: 24px; text-align: center; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<form id="mG61Hd" action="/gform/submit" method="POST">
+  <div class="card">
+    <div role="heading" aria-level="1" style="font-size: 28px">Data Management Intern — Application</div>
+    <div class="hint">Fictional test form. <span class="req">* Indicates required question</span></div>
+  </div>
+
+  <div role="list">
+    <!-- short answer -->
+    <div role="listitem" class="card">
+      <div role="heading" aria-level="3" id="h_name"><span>Full name</span><span class="req" aria-label="Required question"> *</span></div>
+      <input type="text" id="q_name" aria-labelledby="h_name" aria-describedby="e_name" autocomplete="off">
+      <div class="alert" id="e_name" role="alert"></div>
+    </div>
+
+    <div role="listitem" class="card">
+      <div role="heading" aria-level="3" id="h_email"><span>Email</span><span class="req" aria-label="Required question"> *</span></div>
+      <input type="email" id="q_email" aria-labelledby="h_email" autocomplete="off">
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- multiple choice inside role=radiogroup -->
+    <div role="listitem" class="card" id="q_mumbai">
+      <div role="heading" aria-level="3" id="h_mum"><span>Are you willing to work from Mumbai, India for 3-4 months?</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="radiogroup" aria-labelledby="h_mum">
+        <span>
+          <div class="opt"><label><div class="r" role="radio" aria-label="Yes" data-value="Yes" aria-checked="false" tabindex="0"></div><span>Yes</span></label></div>
+          <div class="opt"><label><div class="r" role="radio" aria-label="No" data-value="No" aria-checked="false" tabindex="0"></div><span>No</span></label></div>
+        </span>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- multiple choice without a radiogroup around it -->
+    <div role="listitem" class="card" id="q_degree">
+      <div role="heading" aria-level="3" id="h_deg"><span>Are you currently enrolled in a full-time degree programme?</span><span class="req" aria-label="Required question"> *</span></div>
+      <div>
+        <div class="opt"><label><div class="r" role="radio" aria-label="Yes, final year" data-value="Yes, final year" aria-checked="false" tabindex="0"></div><span>Yes, final year</span></label></div>
+        <div class="opt"><label><div class="r" role="radio" aria-label="Yes, pre-final year" data-value="Yes, pre-final year" aria-checked="false" tabindex="0"></div><span>Yes, pre-final year</span></label></div>
+        <div class="opt"><label><div class="r" role="radio" aria-label="No" data-value="No" aria-checked="false" tabindex="0"></div><span>No</span></label></div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- a radio host with no size of its own -->
+    <div role="listitem" class="card" id="q_laptop">
+      <div role="heading" aria-level="3" id="h_lap"><span>Do you have your own laptop?</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="radiogroup" aria-labelledby="h_lap">
+        <div class="zrow"><div class="z" role="radio" aria-label="Yes" data-value="Yes" aria-checked="false" tabindex="0"><div class="zc"></div></div><span>Yes</span></div>
+        <div class="zrow"><div class="z" role="radio" aria-label="No" data-value="No" aria-checked="false" tabindex="0"><div class="zc"></div></div><span>No</span></div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- real radios hidden for styling, inside their labels -->
+    <div role="listitem" class="card" id="q_shift">
+      <div role="heading" aria-level="3" id="h_shift"><span>Preferred work shift</span><span class="req" aria-label="Required question"> *</span></div>
+      <div>
+        <label class="nat"><input type="radio" name="shift" value="Day"><span class="ring"></span><span>Day</span></label>
+        <label class="nat"><input type="radio" name="shift" value="Night"><span class="ring"></span><span>Night</span></label>
+        <label class="nat"><input type="radio" name="shift" value="Flexible"><span class="ring"></span><span>Flexible</span></label>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- a required question drawn in a way the extension does not read -->
+    <div role="listitem" class="card" id="q_unknown">
+      <div role="heading" aria-level="3"><span>Pick a time slot for a call</span><span class="req" aria-label="Required question"> *</span></div>
+      <div class="slots"><span role="button" tabindex="0" class="btn">10:00</span> <span role="button" tabindex="0" class="btn">14:00</span> <span role="button" tabindex="0" class="btn">17:00</span></div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- linear scales -->
+    <div role="listitem" class="card" id="q_excel">
+      <div role="heading" aria-level="3" id="h_xl"><span>Rate your proficiency in MS Excel</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="radiogroup" aria-labelledby="h_xl" class="scale">
+        <div>Lowest</div>
+        <label><div>1</div><div class="r" role="radio" aria-label="1" data-value="1" aria-checked="false" tabindex="0"></div></label>
+        <label><div>2</div><div class="r" role="radio" aria-label="2" data-value="2" aria-checked="false" tabindex="0"></div></label>
+        <label><div>3</div><div class="r" role="radio" aria-label="3" data-value="3" aria-checked="false" tabindex="0"></div></label>
+        <label><div>4</div><div class="r" role="radio" aria-label="4" data-value="4" aria-checked="false" tabindex="0"></div></label>
+        <label><div>5</div><div class="r" role="radio" aria-label="5" data-value="5" aria-checked="false" tabindex="0"></div></label>
+        <div>Highest</div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <div role="listitem" class="card" id="q_sql">
+      <div role="heading" aria-level="3" id="h_sql"><span>Rate your proficiency in SQL / BigQuery</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="radiogroup" aria-labelledby="h_sql" class="scale">
+        <div>Lowest</div>
+        <label><div>1</div><div class="r" role="radio" aria-label="1" data-value="1" aria-checked="false" tabindex="0"></div></label>
+        <label><div>2</div><div class="r" role="radio" aria-label="2" data-value="2" aria-checked="false" tabindex="0"></div></label>
+        <label><div>3</div><div class="r" role="radio" aria-label="3" data-value="3" aria-checked="false" tabindex="0"></div></label>
+        <label><div>4</div><div class="r" role="radio" aria-label="4" data-value="4" aria-checked="false" tabindex="0"></div></label>
+        <label><div>5</div><div class="r" role="radio" aria-label="5" data-value="5" aria-checked="false" tabindex="0"></div></label>
+        <div>Highest</div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- checkboxes with an Other box -->
+    <div role="listitem" class="card" id="q_exp">
+      <div role="heading" aria-level="3" id="h_exp"><span>Do you have experience working with any of the following? (Select all that apply)</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="list" aria-labelledby="h_exp">
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="CSV/Excel data management" data-answer-value="CSV/Excel data management" aria-checked="false" tabindex="0"></div><span>CSV/Excel data management</span></label></div>
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="Data profiling &amp; quality checks" data-answer-value="Data profiling &amp; quality checks" aria-checked="false" tabindex="0"></div><span>Data profiling &amp; quality checks</span></label></div>
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="Data classification or cataloguing" data-answer-value="Data classification or cataloguing" aria-checked="false" tabindex="0"></div><span>Data classification or cataloguing</span></label></div>
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="Metadata documentation" data-answer-value="Metadata documentation" aria-checked="false" tabindex="0"></div><span>Metadata documentation</span></label></div>
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="Cloud-based data platforms" data-answer-value="Cloud-based data platforms" aria-checked="false" tabindex="0"></div><span>Cloud-based data platforms</span></label></div>
+        <div role="listitem" class="opt"><label><div class="c" role="checkbox" aria-label="None of the above" data-answer-value="None of the above" aria-checked="false" tabindex="0"></div><span>None of the above</span></label></div>
+        <div role="listitem" class="opt" id="otherRow"><label><div class="c" role="checkbox" aria-label="Other:" data-answer-value="__other_option__" aria-checked="false" tabindex="0"></div><span>Other:</span></label><input type="text" id="q_other" aria-label="Other response"></div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- dropdown -->
+    <div role="listitem" class="card" id="q_city">
+      <div role="heading" aria-level="3" id="h_city"><span>Which city are you based in?</span><span class="req" aria-label="Required question"> *</span></div>
+      <div role="listbox" aria-expanded="false" aria-labelledby="h_city" tabindex="0" class="lb" id="lb_city">
+        <div class="main" role="presentation">
+          <div role="option" aria-selected="true" data-value=""><span>Choose</span></div>
+          <div role="option" aria-selected="false" data-value="Mumbai"><span>Mumbai</span></div>
+          <div role="option" aria-selected="false" data-value="Pune"><span>Pune</span></div>
+          <div role="option" aria-selected="false" data-value="Vellore"><span>Vellore</span></div>
+          <div role="option" aria-selected="false" data-value="Bengaluru"><span>Bengaluru</span></div>
+          <div role="option" aria-selected="false" data-value="Somewhere else"><span>Somewhere else</span></div>
+        </div>
+        <div class="pop" role="presentation" hidden></div>
+      </div>
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- dates whose own label is just "Date" -->
+    <div role="listitem" class="card" id="q_start">
+      <div role="heading" aria-level="3" id="h_start"><span>Earliest available start date</span><span class="req" aria-label="Required question"> *</span></div>
+      <div class="floating" id="l_start">Date</div>
+      <input type="date" id="d_start" aria-labelledby="l_start">
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <div role="listitem" class="card" id="q_interview">
+      <div role="heading" aria-level="3" id="h_int"><span>Preferred interview date</span><span class="req" aria-label="Required question"> *</span></div>
+      <div class="floating" id="l_int">Date</div>
+      <input type="date" id="d_int" aria-labelledby="l_int">
+      <div class="alert" role="alert"></div>
+    </div>
+
+    <!-- optional short answer -->
+    <div role="listitem" class="card">
+      <div role="heading" aria-level="3" id="h_li"><span>LinkedIn profile URL</span></div>
+      <input type="text" id="q_li" aria-labelledby="h_li">
+    </div>
+
+    <!-- file upload: opens a picker in a frame from another origin -->
+    <div role="listitem" class="card" id="q_cv">
+      <div role="heading" aria-level="3" id="h_cv"><span>Upload your most recent CV/Resume</span><span class="req" aria-label="Required question"> *</span></div>
+      <div class="hint">Upload 1 supported file: PDF or document. Max 10 MB.</div>
+      <div role="button" tabindex="0" class="btn" id="addFile" aria-label="Add file"><span>Add file</span></div>
+      <div id="fileChip"></div>
+      <div class="alert" role="alert"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div role="button" tabindex="0" class="btn" id="submitBtn" style="background: #673ab7; color: #fff">Submit</div>
+    <div role="button" tabindex="0" class="btn" id="clearBtn">Clear form</div>
+  </div>
+</form>
+</div>
+
+<script>
+  window.gstate = { submitted: false, file: null, pickerOpened: 0 };
+  const params = new URLSearchParams(location.search);
+  const PICKER = params.get('picker') || '';
+
+  // radios: one checked per group (the question box holds the group)
+  document.querySelectorAll('[role="radio"]').forEach((r) => {
+    const pick = (e) => {
+      e.preventDefault();
+      const box = r.closest('[role="listitem"]');
+      box.querySelectorAll('[role="radio"]').forEach((x) => x.setAttribute('aria-checked', String(x === r)));
+      box.querySelector('[role="alert"]').textContent = '';
+    };
+    r.addEventListener('click', pick);
+    const lab = r.closest('label');
+    if (lab) lab.addEventListener('click', (e) => { if (e.target !== r && !r.contains(e.target)) pick(e); });
+  });
+
+  // check boxes
+  document.querySelectorAll('[role="checkbox"]').forEach((c) => {
+    const flip = (e) => {
+      e.preventDefault();
+      c.setAttribute('aria-checked', String(c.getAttribute('aria-checked') !== 'true'));
+    };
+    c.addEventListener('click', flip);
+    c.closest('label').addEventListener('click', (e) => { if (e.target !== c) flip(e); });
+  });
+  document.getElementById('q_other').addEventListener('input', (e) => {
+    if (e.target.value) document.querySelector('[data-answer-value="__other_option__"]').setAttribute('aria-checked', 'true');
+  });
+
+  // the dropdown: a list box whose popup holds copies of the options
+  const lb = document.getElementById('lb_city');
+  const pop = lb.querySelector('.pop');
+  const close = () => { pop.hidden = true; pop.innerHTML = ''; lb.setAttribute('aria-expanded', 'false'); };
+  lb.addEventListener('click', (e) => {
+    const opt = e.target.closest('.pop [role="option"]');
+    if (opt) {
+      e.stopPropagation();
+      lb.querySelectorAll('.main [role="option"]').forEach((o) => o.setAttribute('aria-selected', String(o.getAttribute('data-value') === opt.getAttribute('data-value'))));
+      close();
+      return;
+    }
+    if (lb.getAttribute('aria-expanded') === 'true') return close();
+    pop.innerHTML = '';
+    lb.querySelectorAll('.main [role="option"]').forEach((o) => {
+      const copy = o.cloneNode(true);
+      pop.appendChild(copy);
+    });
+    pop.hidden = false;
+    lb.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('click', (e) => { if (!lb.contains(e.target)) close(); });
+
+  // file upload: Add file opens a picker dialog with a frame from another origin
+  function inpagePicker() {
+    if (document.querySelector('.inpage')) return;
+    const dlg = document.createElement('div');
+    dlg.className = 'inpage';
+    dlg.setAttribute('role', 'dialog');
+    dlg.innerHTML = '<p>Loading…</p>';
+    document.body.appendChild(dlg);
+    setTimeout(() => {
+      dlg.innerHTML = '<h3>Insert file</h3><div class="dz">Drag a file here</div><div role="button" tabindex="0" class="btn" id="ipBrowse">Browse</div><div id="ipChosen" style="margin:10px 0"></div><div role="button" tabindex="0" class="btn" id="ipUpload" aria-disabled="true">Upload</div>';
+      let picked = null;
+      dlg.querySelector('#ipBrowse').addEventListener('click', () => {
+        const i = document.createElement('input');
+        i.type = 'file';
+        i.addEventListener('change', () => {
+          picked = i.files[0];
+          dlg.querySelector('#ipChosen').textContent = 'Selected: ' + picked.name;
+          dlg.querySelector('#ipUpload').setAttribute('aria-disabled', 'false');
+        });
+        i.click();
+      });
+      dlg.querySelector('#ipUpload').addEventListener('click', (e) => {
+        if (e.currentTarget.getAttribute('aria-disabled') === 'true' || !picked) return;
+        window.postMessage({ type: 'picked', name: picked.name }, '*');
+      });
+    }, 1200);
+  }
+
+  document.getElementById('addFile').addEventListener('click', () => {
+    gstate.pickerOpened += 1;
+    if (PICKER === 'inpage') return inpagePicker();
+    if (document.querySelector('.dlg')) return;
+    const dlg = document.createElement('div');
+    dlg.className = 'dlg';
+    dlg.setAttribute('role', 'dialog');
+    dlg.innerHTML = '<iframe class="picker-frame" title="Insert file"></iframe>';
+    dlg.querySelector('iframe').src = PICKER;
+    document.body.appendChild(dlg);
+  });
+  window.addEventListener('message', (e) => {
+    if (!e.data || e.data.type !== 'picked') return;
+    gstate.file = e.data.name;
+    document.getElementById('fileChip').innerHTML = '';
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = e.data.name;
+    document.getElementById('fileChip').appendChild(chip);
+    const dlg = document.querySelector('.dlg') || document.querySelector('.inpage');
+    if (dlg) dlg.remove();
+  });
+
+  document.getElementById('submitBtn').addEventListener('click', () => { gstate.submitted = true; });
+  document.getElementById('mG61Hd').addEventListener('submit', (e) => { e.preventDefault(); gstate.submitted = true; });
+</script>
+</body>
+</html>

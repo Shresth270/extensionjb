@@ -14,25 +14,30 @@
   <main>
     <div class="site"><span id="site">This page</span><span id="company" class="muted"></span></div>
     <div id="noProfile" class="card warn" hidden>
-      Add your profile first — the bot fills forms from it.
-      <button id="setup" class="btn small" type="button">Open profile</button>
+      Upload your resume first: the bot reads your profile from it.
+      <button id="setup" class="btn small" type="button">Open profile page</button>
+    </div>
+    <div class="status">
+      <div><span class="sdot" id="resumeDot"></span><span id="resumeLine">Resume: checking…</span></div>
+      <div><span class="sdot" id="aiDot"></span><span id="aiLine">AI: checking…</span></div>
     </div>
     <button id="start" class="btn primary" type="button">Start automation</button>
     <button id="store" class="btn" type="button">Store new field values to memory</button>
     <div id="result" class="result" hidden>
       <div class="counts">
         <div><span class="dot bot"></span><b id="cFilled">0</b> filled</div>
+        <div><span class="dot ai"></span><b id="cAi">0</b> chosen by AI</div>
         <div><span class="dot req"></span><b id="cRequired">0</b> required, empty</div>
-        <div><span class="dot user"></span><b id="cUser">0</b> by you</div>
         <div><span class="dot opt"></span><b id="cOptional">0</b> optional, empty</div>
+        <div><span class="dot user"></span><b id="cUser">0</b> by you</div>
       </div>
     </div>
     <div id="msg" class="msg" hidden></div>
-    <p class="hint">Fill the <span class="t-req">red</span> and <span class="t-opt">yellow</span> fields on the page, press Store, then review and press the site's Submit button yourself.</p>
+    <p class="hint">Check the <span class="t-ai">violet</span> answers the AI chose, fill the <span class="t-req">red</span> and <span class="t-opt">yellow</span> fields, press Store, then press the site's Submit button yourself.</p>
   </main>
   <footer>
     <button id="openMemory" class="link" type="button">Memory: <span id="memCount">0</span> answers</button>
-    <span class="muted">Alt+Shift+F to start</span>
+    <button id="details" class="link" type="button" title="Copies what the extension sees on this page (questions, options, page structure; not your answers) to paste into a problem report">Copy page details</button>
   </footer>
   <script src="popup.js"></script>
 </body>

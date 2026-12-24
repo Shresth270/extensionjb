@@ -134,6 +134,9 @@ test('Store new field values to memory, then the next application fills them', a
 });
 
 test('React form through the popup: fills controlled inputs, a search dropdown and the file; remembers your answers', async () => {
+  // a degree the lists' levels do not cover, so the dropdowns stay new questions
+  // here (a B.Tech picks "Bachelor's" by itself: tests/careers.e2e.test.cjs)
+  await h.storage.set(browser.sw, { profile: { ...h.TEST_PROFILE, education: { ...h.TEST_PROFILE.education, degree: 'Integrated programme' } } });
   await h.storage.set(browser.sw, { memory: [] });
   const page = await browser.context.newPage();
   await page.goto(`${fixture.url}/apply`);
@@ -219,6 +222,79 @@ test('a form inside an iframe from another site is filled, and the bar counts it
   const shown = await page.locator('jm-bar').evaluate((host) => host.shadowRoot.querySelector('[data-c="required"]').textContent);
   assert.equal(shown, '1');
   assert.equal(await frame.$('jm-bar'), null, 'one bar, on the main page');
+  await page.close();
+});
+
+test('real-site widgets: library dropdowns, dependent lists, custom radios and a hidden resume input are filled', async () => {
+  await h.storage.set(browser.sw, { memory: [] });
+  const page = await browser.context.newPage();
+  await page.goto(`${fixture.url}/lab`);
+  await page.waitForSelector('#gender');
+  const r = await h.startOn(browser.sw, page);
+  assert.equal(r.ok, true);
+  const s = JSON.parse(await page.textContent('#app-state'));
+  assert.equal(s.gender, 'f', 'MUI-style select labelled by itself');
+  assert.equal(s.country, 'India', 'Workday-style listbox button');
+  assert.equal(s.residence, 'India');
+  assert.equal(s.state, 'Tamil Nadu', 'State list loaded after Country was chosen');
+  assert.equal(s.city, 'vellore', 'react-select');
+  assert.equal(s.relocate, '1', 'radio whose words are a span after it');
+  assert.equal(s.resumeName, 'Asha_Verma_Resume.pdf', 'hidden file input in a drop area, outside any form');
+  assert.equal(s.submitted, false);
+  assert.equal(await h.markOf(page, '#city-input'), 'bot', 'react-select counts as filled though its input is empty');
+  assert.equal(await h.markOf(page, '#resume-drop input'), 'bot', 'the upload stays marked as done after the widget empties its input');
+  for (const sel of ['#pref-input', 'button.lb-button', '#qual', '#shifts-field [role=radio]', '#backlogs-field button']) assert.equal(await h.markOf(page, sel), 'req', sel);
+  assert.equal(await page.$eval('label[for=cl]', (e) => e.getAttribute('data-jm-mark')), 'opt', 'no cover letter saved: optional upload left yellow');
+  await page.close();
+});
+
+test('answers picked in custom dropdowns and radios are stored and chosen again next time', async () => {
+  await h.storage.set(browser.sw, { memory: [] });
+  const page = await browser.context.newPage();
+  await page.goto(`${fixture.url}/lab`);
+  await page.waitForSelector('#gender');
+  await h.startOn(browser.sw, page);
+
+  // you answer the new questions on the page
+  await page.click('#pref-input');
+  await page.keyboard.type('Pun');
+  await page.click('[role=option]:has-text("Pune")');
+  await page.click('button.lb-button');
+  await page.click('[role=option]:has-text("LinkedIn")');
+  await page.click('#tshirt');
+  await page.click('#tshirt-menu [role=option]:has-text("M")');
+  await page.click('#qual');
+  await page.click('#qual-popup-list [role=option]:has-text("Bachelor of Technology")');
+  await page.click('#shifts-field [role=radio]:has-text("Yes")');
+  await page.click('#backlogs-field button:has-text("No")');
+  await until(async () => (await h.markOf(page, '#backlogs-field button')) === 'user');
+
+  await page.locator('jm-bar').locator('button[data-a="store"]').click();
+  const memory = await until(async () => {
+    const { memory: m } = await h.storage.get(browser.sw, 'memory');
+    return m && m.length >= 6 ? m : null;
+  });
+  const byLabel = Object.fromEntries(memory.map((m) => [m.label, m.value]));
+  assert.equal(byLabel['Preferred work location'], 'Pune', 'react-select: the chosen value, not its empty input');
+  assert.equal(byLabel['How did you hear about us?'], 'LinkedIn');
+  assert.equal(byLabel['T-shirt size (for the joining kit)'], 'M', 'the label does not include the chosen value');
+  assert.equal(byLabel['Highest qualification'], 'Bachelor of Technology');
+  assert.equal(byLabel['Are you willing to work in rotational shifts?'], 'Yes');
+  assert.equal(byLabel['Do you have any active backlogs?'], 'No');
+
+  await page.reload();
+  await page.waitForSelector('#gender');
+  const r = await h.startOn(browser.sw, page);
+  const s = JSON.parse(await page.textContent('#app-state'));
+  assert.equal(s.prefCity, 'pune');
+  assert.equal(s.heard, 'LinkedIn');
+  assert.equal(s.tshirt, 'm');
+  assert.equal(s.qualification, 'Bachelor of Technology');
+  assert.equal(s.shifts, 'Yes');
+  assert.equal(s.backlogs, 'No');
+  assert.equal(r.totals.required, 0);
+  assert.ok(r.totals.fromMemory >= 6);
+  assert.equal(s.submitted, false);
   await page.close();
 });
 

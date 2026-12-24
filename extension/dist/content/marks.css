@@ -13,6 +13,11 @@
   outline: 1px solid rgba(48, 164, 108, 0.8) !important;
   outline-offset: 1px !important;
 }
+[data-jm-mark="ai"] {
+  outline: 2px solid #8b5cf6 !important;
+  outline-offset: 2px !important;
+  background-color: rgba(139, 92, 246, 0.07) !important;
+}
 [data-jm-mark="user"],
 [data-jm-mark="saved"] {
   outline: 2px solid #3b82f6 !important;

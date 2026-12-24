@@ -1,7 +1,10 @@
-// Profile, documents, settings, memory and backup — the extension's own page.
+// Resume, AI, profile, settings, memory and backup — the extension's own page.
 // Every change is saved straight away to chrome.storage.local.
-const { DEFAULT_SETTINGS } = require('../shared/storage');
-const { sameQuestion } = require('../shared/memoryStore');
+import { DEFAULT_SETTINGS, DEFAULT_AI } from '../shared/storage';
+import { sameQuestion } from '../shared/memoryStore';
+import { mergeEmpty } from '../shared/aiPrompts';
+import { PROVIDERS } from '../shared/ai';
+import { readResumeText } from '../shared/resumeText';
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -60,6 +63,9 @@ const SECTIONS = [
     title: 'Education',
     fields: [
       f('education.college', 'College / university'),
+      f('education.city', 'College city'),
+      f('education.state', 'College state'),
+      f('education.country', 'College country', 'text', { ph: 'e.g. India' }),
       f('education.degree', 'Degree', 'text', { ph: 'e.g. B.Tech' }),
       f('education.branch', 'Branch / major', 'text', { ph: 'e.g. Information Technology' }),
       f('education.cgpa', 'CGPA', 'text', { ph: 'e.g. 8.6' }),
@@ -187,8 +193,14 @@ function controlHtml(def, id, value) {
   return `<input type="${type}" ${common} value="${esc(value)}" placeholder="${esc(def.ph || '')}" ${def.list ? `list="${def.list}"` : ''} ${def.type === 'number' ? 'min="0" step="any"' : ''}>`;
 }
 
-function fieldHtml(def, id, value) {
+// Paths filled from the resume in this visit (shaded until you edit them).
+const fromResume = new Set();
+
+function fieldHtml(def, id, value, path) {
   if (def.type === 'checkbox') return `<label class="check field">${controlHtml(def, id, value)} <span>${esc(def.label)}</span></label>`;
+  if (path && fromResume.has(path) && value !== '' && value !== undefined && value !== null) {
+    return `<div class="field ${def.wide ? 'wide' : ''}"><label for="${id}">${esc(def.label)}${def.sens ? '<span class="sens">sensitive</span>' : ''}</label>${controlHtml(def, id, value).replace(/^<(\w+) /, '<$1 class="from-resume" ')}</div>`;
+  }
   return `<div class="field ${def.wide ? 'wide' : ''}"><label for="${id}">${esc(def.label)}${def.sens ? '<span class="sens">sensitive</span>' : ''}</label>${controlHtml(def, id, value)}</div>`;
 }
 
@@ -223,7 +235,7 @@ function renderProfile() {
       items.forEach((item, i) => {
         html += `<div class="list-item" data-list="${sec.list}" data-i="${i}"><div class="list-head"><span>${esc(sec.noun[0].toUpperCase() + sec.noun.slice(1))} ${i + 1}</span><button class="link danger" type="button" data-remove-item>Remove</button></div><div class="grid">`;
         sec.item.forEach((def, j) => {
-          html += fieldHtml(def, `l${si}_${i}_${j}`, toInput(def, item[def.k]));
+          html += fieldHtml(def, `l${si}_${i}_${j}`, toInput(def, item[def.k]), fromResume.has(sec.list) ? sec.list : null);
         });
         html += '</div></div>';
       });
@@ -231,7 +243,7 @@ function renderProfile() {
     } else {
       html += '<div class="grid">';
       sec.fields.forEach((def, j) => {
-        html += fieldHtml(def, `f${si}_${j}`, toInput(def, getPath(profile, def.k)));
+        html += fieldHtml(def, `f${si}_${j}`, toInput(def, getPath(profile, def.k)), def.k);
       });
       html += '</div>';
     }
@@ -258,6 +270,7 @@ function onProfileInput(e) {
   const { def, list, i } = defFor(el);
   if (!def) return;
   const v = fromInput(def, el);
+  el.classList.remove('from-resume');
   if (list) {
     profile[list] = profile[list] || [];
     profile[list][i] = { ...(profile[list][i] || {}), [def.k]: v };
@@ -290,13 +303,86 @@ function size(n) {
 }
 
 async function renderDocs() {
-  const { docs = {} } = await chrome.storage.local.get('docs');
+  const { docs = {}, resumeText } = await chrome.storage.local.get(['docs', 'resumeText']);
   document.querySelectorAll('[data-doc]').forEach((box) => {
     const d = docs[box.getAttribute('data-doc')];
     $('[data-name]', box).textContent = d ? `${d.name} · ${size(d.size)}` : 'No file yet';
     $('[data-name]', box).classList.toggle('muted', !d);
     $('[data-remove]', box).hidden = !d;
   });
+  const read = $('#resumeRead');
+  const r = docs.resume;
+  if (!r) {
+    read.textContent = '';
+    read.className = 'doc-read muted';
+  } else if (resumeText && resumeText.name === r.name && resumeText.text) {
+    read.textContent = `Read: ${resumeText.text.length.toLocaleString()} characters of text.`;
+    read.className = 'doc-read ok';
+  } else if (resumeText && resumeText.name === r.name && resumeText.error) {
+    read.textContent = resumeText.error;
+    read.className = 'doc-read err';
+  } else {
+    read.textContent = 'Not read yet.';
+    read.className = 'doc-read muted';
+  }
+  $('#fillFromResume').disabled = !(resumeText && resumeText.text && r && resumeText.name === r.name);
+}
+
+function resumeMsg(text, tone) {
+  const m = $('#resumeMsg');
+  m.textContent = text || '';
+  m.className = tone === 'ok' ? 'msg-ok' : tone === 'err' ? 'msg-err' : 'muted';
+}
+
+// Reads the saved resume's text (inside this page, nothing is uploaded).
+async function readSavedResume() {
+  const { docs = {} } = await chrome.storage.local.get('docs');
+  const r = docs.resume;
+  if (!r) return null;
+  const bytes = Uint8Array.from(atob(r.dataBase64), (c) => c.charCodeAt(0));
+  try {
+    const { text } = await readResumeText(bytes, r.name);
+    await chrome.storage.local.set({ resumeText: { name: r.name, text, at: new Date().toISOString() } });
+    return text;
+  } catch (e) {
+    await chrome.storage.local.set({ resumeText: { name: r.name, text: '', error: e.message, at: new Date().toISOString() } });
+    return null;
+  } finally {
+    await renderDocs();
+  }
+}
+
+const LABELS = {};
+for (const sec of SECTIONS) {
+  if (sec.list) LABELS[sec.list] = sec.title;
+  else for (const d of sec.fields) LABELS[d.k] = d.label;
+}
+
+// Fills the EMPTY profile fields from the resume (AI when it is on; the
+// unmistakable bits — email, phone, links, name, CGPA, skills — without it).
+async function fillFromResume() {
+  const btn = $('#fillFromResume');
+  btn.disabled = true;
+  resumeMsg('Reading your resume into your profile…');
+  try {
+    const { resumeText } = await chrome.storage.local.get('resumeText');
+    if (!resumeText || !resumeText.text) throw new Error('Upload your resume first.');
+    const res = await chrome.runtime.sendMessage({ type: 'jm-ai-profile', text: resumeText.text });
+    if (!res || res.error) throw new Error((res && res.error) || 'No answer from the background worker.');
+    const { profile: merged, filled } = mergeEmpty(profile, res.profile || {});
+    profile = merged;
+    filled.forEach((p) => fromResume.add(p.split('.').length > 2 ? p.split('.').slice(0, 2).join('.') : p));
+    for (const p of filled) if (p.startsWith('employmentHistory') || p.startsWith('languages')) fromResume.add(p.split('.')[0]);
+    await chrome.storage.local.set({ profile });
+    renderProfile();
+    const names = [...new Set(filled.map((p) => LABELS[p] || LABELS[p.split('.')[0]] || null).filter(Boolean))];
+    if (!filled.length) resumeMsg(res.basic ? 'Nothing new found. Turn on AI below to read education, experience and skills too.' : 'Your profile already has everything the resume says.', 'ok');
+    else resumeMsg(`Filled ${filled.length} field${filled.length === 1 ? '' : 's'} from your resume (shaded violet below): ${names.slice(0, 8).join(', ')}${names.length > 8 ? '…' : ''}.${res.basic ? ' Turn on AI below to read education, experience and skills too.' : ' Check them.'}`, 'ok');
+  } catch (e) {
+    resumeMsg(e.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function readAsBase64(file) {
@@ -322,12 +408,19 @@ function bindDocs() {
       const { docs = {} } = await chrome.storage.local.get('docs');
       docs[kind] = { name: file.name, mimeType: file.type || 'application/octet-stream', size: file.size, dataBase64: await readAsBase64(file), savedAt: new Date().toISOString() };
       await chrome.storage.local.set({ docs });
-      renderDocs();
+      await renderDocs();
+      if (kind === 'resume') {
+        resumeMsg('Reading your resume…');
+        const text = await readSavedResume();
+        if (text) await fillFromResume();
+        else resumeMsg('', '');
+      }
     });
     $('[data-remove]', box).addEventListener('click', async () => {
       const { docs = {} } = await chrome.storage.local.get('docs');
       delete docs[kind];
       await chrome.storage.local.set({ docs });
+      if (kind === 'resume') await chrome.storage.local.remove('resumeText');
       renderDocs();
     });
   });
@@ -345,6 +438,83 @@ async function bindSettings() {
     saveState('All changes saved');
   };
   ['#setSensitive', '#setMarkFilled', '#setRelatives'].forEach((s) => $(s).addEventListener('change', save));
+}
+
+// ---------------------------------------------------------------- AI
+async function bindAi() {
+  const { ai: stored } = await chrome.storage.local.get('ai');
+  const cfg = { ...DEFAULT_AI, ...(stored || {}) };
+  const el = {
+    provider: $('#aiProvider'),
+    key: $('#aiKey'),
+    model: $('#aiModel'),
+    base: $('#aiBase'),
+    conf: $('#aiConf'),
+    text: $('#aiText'),
+    guesses: $('#aiGuesses'),
+  };
+  const msg = (t, tone) => {
+    $('#aiMsg').textContent = t || '';
+    $('#aiMsg').className = tone === 'ok' ? 'msg-ok' : tone === 'err' ? 'msg-err' : 'muted';
+  };
+  const show = () => {
+    const p = PROVIDERS[el.provider.value];
+    const on = el.provider.value !== 'off';
+    $('#aiKeyWrap').hidden = !on;
+    $('#aiBaseWrap').hidden = el.provider.value !== 'custom';
+    el.model.disabled = !on;
+    el.model.placeholder = p ? p.defaultModel || 'model name' : '';
+    $('#aiKeyLink').hidden = !(p && p.keyUrl);
+    if (p && p.keyUrl) $('#aiKeyLink').href = p.keyUrl;
+    $('#aiModels').innerHTML = (p ? p.suggestions : []).map((m) => `<option value="${esc(m)}">`).join('');
+    $('#aiConfLabel').textContent = `${el.conf.value}%`;
+    $('#aiTest').disabled = !on;
+  };
+  el.provider.value = cfg.provider;
+  el.key.value = cfg.apiKey || '';
+  el.model.value = cfg.model || '';
+  el.base.value = cfg.baseUrl || '';
+  el.conf.value = String(Math.round((Number(cfg.minConfidence) || 0.75) * 100));
+  el.text.checked = cfg.text !== false;
+  el.guesses.checked = cfg.guesses !== false;
+  show();
+  const current = () => ({
+    provider: el.provider.value,
+    apiKey: el.key.value.trim(),
+    model: el.model.value.trim(),
+    baseUrl: el.base.value.trim(),
+    minConfidence: Number(el.conf.value) / 100,
+    text: el.text.checked,
+    guesses: el.guesses.checked,
+  });
+  const save = async () => {
+    await chrome.storage.local.set({ ai: current() });
+    saveState('All changes saved');
+  };
+  el.provider.addEventListener('change', () => {
+    el.model.value = '';
+    show();
+    save();
+    msg('');
+  });
+  for (const x of [el.key, el.model, el.base, el.text, el.guesses]) x.addEventListener('change', save);
+  el.conf.addEventListener('input', show);
+  el.conf.addEventListener('change', save);
+  $('#aiShowKey').addEventListener('click', () => {
+    el.key.type = el.key.type === 'password' ? 'text' : 'password';
+    $('#aiShowKey').textContent = el.key.type === 'password' ? 'Show' : 'Hide';
+  });
+  $('#aiTest').addEventListener('click', async () => {
+    await save();
+    msg('Checking…');
+    const res = await chrome.runtime.sendMessage({ type: 'jm-ai-test', cfg: current() });
+    if (!res || res.error) return msg((res && res.error) || 'No answer.', 'err');
+    const models = res.models || [];
+    $('#aiModels').innerHTML = models.map((m) => `<option value="${esc(m)}">`).join('');
+    const model = current().model || (PROVIDERS[current().provider] || {}).defaultModel;
+    const known = !model || !models.length || models.includes(model);
+    msg(`The key works: ${models.length} model${models.length === 1 ? '' : 's'} available.${known ? '' : ` "${model}" is not one of them: pick one from the Model list.`}`, known ? 'ok' : 'err');
+  });
 }
 
 // ---------------------------------------------------------------- memory
@@ -452,11 +622,14 @@ function bindBackup() {
 
 // ---------------------------------------------------------------- start
 async function init() {
-  const s = await chrome.storage.local.get('profile');
+  const s = await chrome.storage.local.get(['profile', 'docs', 'resumeText']);
   profile = s.profile || {};
   renderProfile();
   await renderDocs();
   await loadMemory();
+  // a resume restored from a backup, or saved by an older version
+  const r = s.docs && s.docs.resume;
+  if (r && !(s.resumeText && s.resumeText.name === r.name)) readSavedResume();
 }
 
 $('#profileForm').addEventListener('input', onProfileInput);
@@ -464,6 +637,8 @@ $('#profileForm').addEventListener('change', onProfileInput);
 $('#profileForm').addEventListener('click', onProfileClick);
 bindDocs();
 bindSettings();
+bindAi();
+$('#fillFromResume').addEventListener('click', fillFromResume);
 bindMemory();
 bindBackup();
 chrome.storage.onChanged.addListener((changes, area) => {

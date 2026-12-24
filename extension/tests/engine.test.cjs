@@ -100,9 +100,14 @@ test('a remembered answer fills the same question, and a company-specific one st
 
 test('an answer for a profile question the site words differently is reused by its profile key', () => {
   const memory = e.memoryStore.upsertAll([], [{ label: 'Degree', profileKey: 'degree', controlType: 'select', value: "Bachelor's Degree" }]).memory;
-  const [m] = map([field('Highest Qualification', 'select', { options: [{ label: "Bachelor's Degree", value: 'b' }, { label: "Master's Degree", value: 'm' }] })], { memory });
+  // a degree the lists' levels do not cover ("Integrated programme"): your stored answer is used
+  const profile = { ...TEST_PROFILE, education: { ...TEST_PROFILE.education, degree: 'Integrated programme' } };
+  const [m] = map([field('Highest Qualification', 'select', { options: [{ label: "Bachelor's Degree", value: 'b' }, { label: "Master's Degree", value: 'm' }] })], { memory, profile });
   assert.equal(m.mapping.fill.option.label, "Bachelor's Degree");
   assert.equal(m.mapping.fromMemory, true);
+  // "B.Tech" itself now picks the bachelor's level straight from the profile
+  const [p] = map([field('Highest Qualification', 'select', { options: [{ label: "Bachelor's Degree", value: 'b' }, { label: "Master's Degree", value: 'm' }] })]);
+  assert.equal(p.mapping.fill.option.label, "Bachelor's Degree");
 });
 
 test('memory: the same question is updated, not duplicated; use is counted', () => {
@@ -141,4 +146,54 @@ test('company name from common job-site addresses', () => {
   assert.equal(c('https://careers.example.co.in/apply'), 'Example');
   assert.equal(c('http://127.0.0.1:4010/careers/apply/R-1042'), null);
   assert.equal(path.basename(__filename), 'engine.test.cjs');
+});
+
+test('Google Forms wordings: city lists get just the city, "earliest available start date" is the joining date', () => {
+  const cities = ['Mumbai', 'Pune', 'Vellore', 'Bengaluru'].map((x) => ({ label: x, value: x }));
+  const out = map([
+    field('Which city are you based in?', 'combobox', { options: cities }),
+    field('Where are you currently based?', 'text'),
+    field('Earliest available start date', 'date'),
+    field('Preferred work location', 'select', { options: cities }),
+  ]);
+  const by = Object.fromEntries(out.map(({ field: f, mapping }) => [f.label, mapping]));
+  assert.equal(by['Which city are you based in?'].profileKey, 'currentLocation');
+  assert.equal(by['Which city are you based in?'].fill.option.label, 'Vellore');
+  assert.equal(by['Where are you currently based?'].fill.text, 'Vellore, Tamil Nadu, India');
+  assert.equal(by['Earliest available start date'].fill.text, '2027-01-15');
+  assert.notEqual(by['Preferred work location'].profileKey, 'currentLocation', 'a preference is not where you live');
+});
+
+test('degree levels, "Country / Region", and places kept apart by section (home, education, work)', () => {
+  const opts = (a) => a.map((x) => ({ label: x, value: x }));
+  const degrees = opts(["Associate's degree", "Bachelor's degree", "Master's degree", 'MBA', 'PhD', 'Other']);
+  assert.equal(e.matchOption('B.Tech', degrees, 'degree').option.label, "Bachelor's degree");
+  assert.equal(e.matchOption('M.Tech', degrees, 'degree').option.label, "Master's degree", 'not MBA');
+  assert.equal(e.matchOption('MBA', degrees, 'degree').option.label, 'MBA');
+  assert.equal(e.matchOption('Ph.D', degrees, 'degree').option.label, 'PhD');
+  assert.equal(e.matchOption('B.Tech', opts(['BS', 'MS', 'PhD']), 'degree').option.label, 'BS');
+  assert.equal(e.matchOption('Integrated programme', degrees, 'degree').option, null, 'no level: left for memory or AI');
+
+  const profile = JSON.parse(JSON.stringify(TEST_PROFILE));
+  profile.education = { ...profile.education, city: 'Singapore', country: 'Singapore' };
+  const countries = opts(['India', 'Singapore']);
+  const out = map([
+    field('City', 'text', { section: 'Contact information' }),
+    field('Country / Region', 'combobox', { section: 'Education', options: countries }),
+    field('City', 'text', { section: 'Education' }),
+    field('Country / Region*', 'combobox', { section: 'Work experience', options: countries }),
+    field('City*', 'text', { section: 'Work experience' }),
+    field('Degree*', 'combobox', { section: 'Education', options: opts(["Bachelor's degree", "Master's degree"]) }),
+    field('What skills would you like to add to your profile?', 'combobox', { section: 'Skills' }),
+  ], { profile });
+  const got = out.map(({ field: f, mapping: m }) => `${f.section}|${f.label}=${m.profileKey}:${m.fill ? (m.fill.option ? m.fill.option.label : m.fill.text) : '-'}`);
+  assert.deepEqual(got, [
+    'Contact information|City=city:Vellore',
+    'Education|Country / Region=eduCountry:Singapore',
+    'Education|City=eduCity:Singapore',
+    'Work experience|Country / Region=workCountry:India',
+    'Work experience|City=workCity:Gurugram',
+    "Education|Degree=degree:Bachelor's degree",
+    'Skills|What skills would you like to add to your profile?=skills:Node.js, Express, MongoDB, React',
+  ]);
 });

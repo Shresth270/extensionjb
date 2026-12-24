@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apply — Example Corp Careers (test page)</title>
+<style>
+  body { font-family: Roboto, Arial, sans-serif; background: #f8f9fa; margin: 0; }
+  .wrap { max-width: 760px; margin: 16px auto; }
+  .card { background: #fff; border: 1px solid #dadce0; border-radius: 12px; padding: 20px 24px; margin-bottom: 14px; }
+  .card h2 { font-weight: 400; font-size: 22px; margin: 0 0 12px; }
+  .tf { margin: 14px 0; }
+  .tf label { display: block; font-size: 12px; color: #5f6368; margin-bottom: 4px; }
+  .tf input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #80868b; border-radius: 4px; font-size: 15px; }
+  .row { display: flex; gap: 14px; }
+  .row > * { flex: 1; }
+  /* a Material-style select: the floating label and the chosen text sit inside the box */
+  .sel { position: relative; margin: 14px 0; }
+  .anchor { display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 8px; border: 1px solid #80868b; border-radius: 4px; cursor: pointer; min-height: 22px; }
+  .anchor .fl { position: absolute; top: 3px; left: 12px; font-size: 11px; color: #5f6368; }
+  .anchor .txt { font-size: 15px; }
+  .list { position: absolute; left: 0; right: 0; top: 100%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); list-style: none; margin: 0; padding: 4px 0; z-index: 5; }
+  .list[hidden] { display: none; }
+  .list li { padding: 8px 12px; cursor: pointer; }
+  .list li:hover { background: #eee; }
+  .btn { display: inline-block; border: 0; border-radius: 4px; padding: 10px 18px; background: #1a73e8; color: #fff; cursor: pointer; font-size: 15px; }
+  .menu { position: absolute; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); list-style: none; margin: 4px 0 0; padding: 4px 0; z-index: 6; }
+  .menu[hidden] { display: none; }
+  .menu li { padding: 10px 16px; cursor: pointer; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dadce0; border-radius: 8px; padding: 6px 10px; margin: 4px; }
+  .chip button { border: 0; background: none; cursor: pointer; }
+  .skillbox { position: relative; }
+  .skillbox input { width: 100%; box-sizing: border-box; padding: 14px; border: 1px solid #80868b; border-radius: 4px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<form id="app" onsubmit="return false">
+  <section class="card" id="sec_resume">
+    <h2>Résumé</h2>
+    <p>To start your application, upload your resume in English as DOCX or PDF with a max size of 2 MB. <span style="color:#d93025">*</span></p>
+    <label><input type="checkbox" id="parse" checked> Fill out your application with your résumé information. This will take a few seconds.</label>
+    <div style="position: relative; margin-top: 12px">
+      <button type="button" class="btn" id="upBtn" aria-haspopup="menu" aria-expanded="false">Upload résumé <span aria-hidden="true">▾</span></button>
+      <ul class="menu" role="menu" id="upMenu" hidden>
+        <li role="menuitem" tabindex="-1" id="miDrive">Choose from Drive</li>
+        <li role="menuitem" tabindex="-1" id="miComputer">Upload from computer</li>
+      </ul>
+      <div style="color: #5f6368; font-size: 13px; margin-top: 6px">PDF or DOCX | 2 MB</div>
+    </div>
+    <div id="resumeChip"></div>
+  </section>
+
+  <section class="card" id="sec_contact">
+    <h2>Contact information</h2>
+    <div class="row">
+      <div class="tf"><label for="first">First name*</label><input id="first" required></div>
+      <div class="tf"><label for="last">Last name*</label><input id="last" required></div>
+    </div>
+    <div class="tf"><label for="email">Email*</label><input id="email" type="email" required></div>
+    <div class="tf"><label for="homecity">City</label><input id="homecity"></div>
+  </section>
+
+  <section class="card" id="sec_edu">
+    <h2>Education</h2>
+    <div class="tf"><label for="school">School*</label><input id="school" required></div>
+    <div class="sel" data-sel>
+      <div class="anchor" id="deg" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="deg_list" aria-labelledby="deg_label deg_text" aria-required="true">
+        <span class="fl" id="deg_label">Degree*</span><span class="txt" id="deg_text"></span><span aria-hidden="true">▾</span>
+      </div>
+      <ul class="list" role="listbox" id="deg_list" hidden>
+        <li role="option" data-value="ASSOCIATE">Associate's degree</li>
+        <li role="option" data-value="BACHELOR">Bachelor's degree</li>
+        <li role="option" data-value="MASTER">Master's degree</li>
+        <li role="option" data-value="MBA">MBA</li>
+        <li role="option" data-value="PHD">PhD</li>
+        <li role="option" data-value="OTHER">Other</li>
+      </ul>
+    </div>
+    <div class="tf"><label for="field">Field of study</label><input id="field"></div>
+    <div class="sel" data-sel>
+      <div class="anchor" id="edu_country" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="edu_country_list" aria-labelledby="edu_country_label edu_country_text">
+        <span class="fl" id="edu_country_label">Country / Region</span><span class="txt" id="edu_country_text"></span><span aria-hidden="true">▾</span>
+      </div>
+      <ul class="list" role="listbox" id="edu_country_list" hidden>
+        <li role="option">India</li><li role="option">Singapore</li><li role="option">United Kingdom</li><li role="option">United States</li>
+      </ul>
+    </div>
+    <div class="row">
+      <div class="tf"><label for="edu_city">City</label><input id="edu_city"></div>
+      <div class="tf"><label for="edu_state">State</label><input id="edu_state"></div>
+    </div>
+  </section>
+
+  <section class="card" id="sec_work">
+    <h2>Work experience</h2>
+    <div class="tf"><label for="title">Job title*</label><input id="title" required></div>
+    <div class="tf"><label for="employer">Employer*</label><input id="employer" required></div>
+    <div class="sel" data-sel>
+      <div class="anchor" id="work_country" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="work_country_list" aria-labelledby="work_country_label work_country_text" aria-required="true">
+        <span class="fl" id="work_country_label">Country / Region*</span><span class="txt" id="work_country_text"></span><span aria-hidden="true">▾</span>
+      </div>
+      <ul class="list" role="listbox" id="work_country_list" hidden>
+        <li role="option">India</li><li role="option">Singapore</li><li role="option">United Kingdom</li><li role="option">United States</li>
+      </ul>
+    </div>
+    <div class="row">
+      <div class="tf"><label for="work_city">City*</label><input id="work_city" required></div>
+      <div class="tf"><label for="work_state">State</label><input id="work_state"></div>
+    </div>
+  </section>
+
+  <section class="card" id="sec_skills">
+    <h2>Skills</h2>
+    <p id="sk_q">What skills would you like to add to your profile?</p>
+    <div class="skillbox">
+      <input id="skills" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sk_list" aria-labelledby="sk_q" placeholder="What skills do you have?" autocomplete="off">
+      <ul class="list" role="listbox" id="sk_list" hidden></ul>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="card"><button type="submit" class="btn" id="submitBtn">Submit</button></div>
+</form>
+</div>
+
+<script>
+  window.cstate = { file: null, submitted: false, menuOpened: 0 };
+
+  // ---- résumé: a menu of sources; "Upload from computer" opens the file chooser
+  const upBtn = document.getElementById('upBtn');
+  const upMenu = document.getElementById('upMenu');
+  upBtn.addEventListener('click', () => {
+    cstate.menuOpened += 1;
+    upMenu.hidden = !upMenu.hidden;
+    upBtn.setAttribute('aria-expanded', String(!upMenu.hidden));
+  });
+  document.getElementById('miDrive').addEventListener('click', () => {
+    cstate.drive = true; // a cloud picker: never chosen by the extension
+    upMenu.hidden = true;
+  });
+  document.getElementById('miComputer').addEventListener('click', () => {
+    upMenu.hidden = true;
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = '.pdf,.docx';
+    i.addEventListener('change', () => {
+      const f = i.files[0];
+      if (!f) return;
+      document.getElementById('resumeChip').textContent = 'Uploading…';
+      setTimeout(() => {
+        cstate.file = f.name;
+        document.getElementById('resumeChip').innerHTML = '';
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = f.name;
+        document.getElementById('resumeChip').appendChild(chip);
+      }, 600);
+    });
+    i.click();
+  });
+
+  // ---- Material-style selects: the list opens under the box
+  document.querySelectorAll('[data-sel]').forEach((wrap) => {
+    const anchor = wrap.querySelector('.anchor');
+    const list = wrap.querySelector('.list');
+    const text = wrap.querySelector('.txt');
+    const close = () => { list.hidden = true; anchor.setAttribute('aria-expanded', 'false'); };
+    anchor.addEventListener('click', () => {
+      if (!list.hidden) return close();
+      list.hidden = false;
+      anchor.setAttribute('aria-expanded', 'true');
+    });
+    list.querySelectorAll('[role="option"]').forEach((o) =>
+      o.addEventListener('click', (e) => {
+        e.stopPropagation();
+        list.querySelectorAll('[role="option"]').forEach((x) => x.setAttribute('aria-selected', String(x === o)));
+        text.textContent = o.textContent;
+        cstate[anchor.id] = o.textContent;
+        close();
+      })
+    );
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
+  });
+
+  // ---- skills: type, pick a suggestion, it becomes a chip
+  const KNOWN = ['Node.js', 'Express.js', 'MongoDB', 'React', 'SQL', 'Python', 'Excel', 'Go', 'Java', 'Kubernetes'];
+  const input = document.getElementById('skills');
+  const list = document.getElementById('sk_list');
+  const chips = document.getElementById('chips');
+  const have = () => Array.from(chips.querySelectorAll('.chip > span')).map((s) => s.textContent);
+  function addChip(name) {
+    if (have().includes(name)) return;
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.innerHTML = '<span></span><button type="button">×</button>';
+    c.firstChild.textContent = name;
+    c.lastChild.setAttribute('aria-label', 'Remove ' + name);
+    c.lastChild.addEventListener('click', () => c.remove());
+    chips.appendChild(c);
+  }
+  // chips the site added from the résumé
+  addChip('Excel');
+  addChip('SQL');
+  function suggest() {
+    const q = input.value.trim().toLowerCase();
+    list.innerHTML = '';
+    if (!q) { list.hidden = true; input.setAttribute('aria-expanded', 'false'); return; }
+    const hits = KNOWN.filter((k) => k.toLowerCase().includes(q) && !have().includes(k));
+    for (const h of hits) {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.textContent = h;
+      li.addEventListener('mousedown', (e) => e.preventDefault());
+      li.addEventListener('click', () => { addChip(h); input.value = ''; suggest(); });
+      list.appendChild(li);
+    }
+    list.hidden = hits.length === 0;
+    input.setAttribute('aria-expanded', String(!list.hidden));
+  }
+  input.addEventListener('input', suggest);
+  input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); }, 150));
+  window.skillsNow = have;
+
+  document.getElementById('submitBtn').addEventListener('click', () => { cstate.submitted = true; });
+</script>
+</body>
+</html>

@@ -12,35 +12,82 @@
       <img src="../icons/icon48.png" alt="" width="28" height="28">
       <div class="brand">Job Maxxxing</div>
       <nav>
-        <a href="#profile">Profile</a><a href="#documents">Documents</a><a href="#settings">Settings</a><a href="#memory">Memory</a><a href="#backup">Backup</a>
+        <a href="#resume">Resume</a><a href="#ai">AI</a><a href="#profile">Profile</a><a href="#settings">Settings</a><a href="#memory">Memory</a><a href="#backup">Backup</a>
       </nav>
       <div id="saveState" class="save-state">All changes saved</div>
     </div>
   </header>
   <main class="wrap">
-    <section id="profile">
-      <h1>Your profile</h1>
-      <p class="lede">The bot fills application forms from this. Leave anything blank that you don't want filled — those fields get marked on the page for you. Everything stays in this browser.</p>
-      <div id="profileForm"></div>
-    </section>
-
-    <section id="documents">
-      <h2>Documents</h2>
-      <p class="lede">Attached automatically to resume / cover-letter upload fields.</p>
+    <section id="resume">
+      <h1>1. Your resume</h1>
+      <p class="lede">Upload it once. The bot attaches it to application forms, reads it to fill your profile below, and the AI uses it to answer dropdowns and radio buttons.</p>
       <div class="grid2">
         <div class="doc" data-doc="resume">
-          <div class="doc-title">Resume / CV</div>
+          <div class="doc-title">Resume / CV <span class="muted">(PDF or .docx)</span></div>
           <div class="doc-file muted" data-name>No file yet</div>
-          <label class="btn">Choose file<input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" hidden></label>
-          <button class="link danger" data-remove type="button" hidden>Remove</button>
+          <div class="doc-read muted" id="resumeRead"></div>
+          <div class="row">
+            <label class="btn primary">Choose resume<input type="file" accept=".pdf,.docx,.txt,.rtf,.doc" hidden></label>
+            <button class="link danger" data-remove type="button" hidden>Remove</button>
+          </div>
         </div>
         <div class="doc" data-doc="coverLetter">
-          <div class="doc-title">Cover letter (optional)</div>
+          <div class="doc-title">Cover letter <span class="muted">(optional)</span></div>
           <div class="doc-file muted" data-name>No file yet</div>
-          <label class="btn">Choose file<input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" hidden></label>
-          <button class="link danger" data-remove type="button" hidden>Remove</button>
+          <div class="row">
+            <label class="btn">Choose file<input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" hidden></label>
+            <button class="link danger" data-remove type="button" hidden>Remove</button>
+          </div>
         </div>
       </div>
+      <div class="row resume-actions">
+        <button id="fillFromResume" class="btn" type="button" disabled>Fill my profile from my resume</button>
+        <span id="resumeMsg" class="muted"></span>
+      </div>
+    </section>
+
+    <section id="ai">
+      <h2>2. AI</h2>
+      <p class="lede">With AI on, the bot picks dropdown and radio answers (and short answers like years of experience) from your resume, profile and earlier answers. It fills only the answers it is sure enough about; the rest stay empty and marked for you. It also reads your resume into your profile.</p>
+      <div class="grid">
+        <div class="field">
+          <label for="aiProvider">Provider</label>
+          <select id="aiProvider">
+            <option value="off">Off</option>
+            <option value="gemini">Google Gemini (has a free tier)</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="custom">OpenAI-compatible (Groq, OpenRouter, Ollama…)</option>
+          </select>
+        </div>
+        <div class="field" id="aiKeyWrap">
+          <label for="aiKey">API key <a id="aiKeyLink" href="#" target="_blank" rel="noopener">get a key</a></label>
+          <div class="key-row"><input id="aiKey" type="password" autocomplete="off" spellcheck="false"><button id="aiShowKey" class="link" type="button">Show</button></div>
+        </div>
+        <div class="field">
+          <label for="aiModel">Model</label>
+          <input id="aiModel" list="aiModels" autocomplete="off" spellcheck="false">
+          <datalist id="aiModels"></datalist>
+        </div>
+        <div class="field wide" id="aiBaseWrap" hidden>
+          <label for="aiBase">Base URL</label>
+          <input id="aiBase" type="url" placeholder="https://api.groq.com/openai/v1" spellcheck="false">
+        </div>
+        <div class="field wide">
+          <label for="aiConf">The AI counts as sure from <b id="aiConfLabel">75%</b></label>
+          <input id="aiConf" type="range" min="50" max="95" step="5">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="aiGuesses"> <span><b>Also fill the AI's best guesses</b> <span class="muted">(below the bar above, for example a 1–5 skill rating judged from your resume). They are marked violet like every AI answer: check them before you submit. Turn this off to leave those questions empty.</span></span></label>
+      <label class="check"><input type="checkbox" id="aiText"> <span><b>Also short text questions</b> <span class="muted">(numbers, dates, names, links). Long written answers are always left for you.</span></span></label>
+      <div class="row"><button id="aiTest" class="btn" type="button">Check the key and list models</button><span id="aiMsg" class="muted"></span></div>
+      <p class="muted small">When AI is on, each Start automation sends the form's open questions with your profile, your resume text and your earlier answers (not answers you kept for other companies) to the provider you chose. Reading your resume into your profile sends the resume text. Your key stays in this browser.</p>
+    </section>
+
+    <section id="profile">
+      <h2>3. Your profile</h2>
+      <p class="lede">The bot fills application forms from this. Values read from your resume are shaded violet until you edit them: check them. Leave anything blank that you don't want filled. Everything stays in this browser.</p>
+      <div id="profileForm"></div>
     </section>
 
     <section id="settings">
@@ -79,6 +126,6 @@
       <p id="backupMsg" class="muted"></p>
     </section>
   </main>
-  <script src="options.js"></script>
+  <script type="module" src="options.js"></script>
 </body>
 </html>

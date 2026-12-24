@@ -19,7 +19,11 @@ const CSS_TEXT = `
 .chip { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 8px; background: #f6f7f9; font-variant-numeric: tabular-nums; }
 .chip b { font-size: 15px; }
 .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.req { background: #e5484d; } .opt { background: #f5b400; } .bot { background: #30a46c; } .user { background: #3b82f6; }
+.req { background: #e5484d; } .opt { background: #f5b400; } .bot { background: #30a46c; } .user { background: #3b82f6; } .ai { background: #8b5cf6; }
+.resume { grid-column: 1 / -1; font-variant-numeric: normal; }
+.resume[data-s="attached"] { background: #e9f8ef; color: #18794e; } .resume[data-s="check"] { background: #fff7e0; color: #8a5a00; }
+.resume[data-s="not-found"], .resume[data-s="no-resume"], .resume[data-s="wrong-type"] { background: #fdecec; color: #b42318; }
+.resume[hidden] { display: none; }
 .btns { display: flex; flex-direction: column; gap: 6px; }
 .row { display: flex; gap: 6px; }
 button.b { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; padding: 8px 10px; border-radius: 8px;
@@ -29,7 +33,7 @@ button.b.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
 button.b.primary:hover { background: #1d4ed8; }
 button.b:disabled { opacity: .55; cursor: default; }
 .msg { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #f6f7f9; color: #3a4049; }
-.msg.ok { background: #e9f8ef; color: #18794e; } .msg.warn { background: #fff7e0; color: #8a5a00; } .msg.err { background: #fdecec; color: #b42318; }
+.msg.ok { background: #e9f8ef; color: #18794e; } .msg.warn { background: #fff7e0; color: #8a5a00; } .msg.err { background: #fdecec; color: #b42318; } .msg.ai { background: #f3efff; color: #5b21b6; }
 .msg:empty { display: none; }
 .foot { margin-top: 10px; color: #6b7280; font-size: 12px; }
 .mini .body { display: none; }
@@ -55,16 +59,18 @@ function createBar({ onStart, onStore, onNext, onClose }) {
     <div class="body">
       <div class="counts">
         <div class="chip"><span class="dot bot"></span><span><b data-c="filled">0</b> filled</span></div>
+        <div class="chip"><span class="dot ai"></span><span><b data-c="ai">0</b> chosen by AI</span></div>
         <div class="chip"><span class="dot req"></span><span><b data-c="required">0</b> required, empty</span></div>
-        <div class="chip"><span class="dot user"></span><span><b data-c="user">0</b> by you</span></div>
         <div class="chip"><span class="dot opt"></span><span><b data-c="optional">0</b> optional, empty</span></div>
+        <div class="chip"><span class="dot user"></span><span><b data-c="user">0</b> by you</span></div>
+        <div class="chip resume" data-resume hidden></div>
       </div>
       <div class="btns">
-        <div class="row"><button class="b" data-a="next">Next empty field</button><button class="b" data-a="start">Fill again</button></div>
+        <div class="row"><button class="b" data-a="next">Next to check</button><button class="b" data-a="start">Fill again</button></div>
         <button class="b primary" data-a="store">Store new field values to memory</button>
       </div>
       <div class="msg" data-m></div>
-      <div class="foot">New fields that appear when you open a section or press Add are filled too. Tick declarations yourself, check the form, then press the site's Submit button.</div>
+      <div class="foot">Violet answers were chosen by AI: check them. New fields that appear when you open a section or press Add are filled too. Tick declarations yourself, then press the site's Submit button.</div>
     </div>
   </div>`;
   const $ = (s) => root.querySelector(s);
@@ -85,7 +91,20 @@ function createBar({ onStart, onStore, onNext, onClose }) {
   return {
     host,
     setCounts(c) {
-      for (const k of ['filled', 'required', 'user', 'optional']) $(`[data-c="${k}"]`).textContent = String(c[k] || 0);
+      for (const k of ['filled', 'ai', 'required', 'user', 'optional']) $(`[data-c="${k}"]`).textContent = String(c[k] || 0);
+    },
+    setResume(status) {
+      const el = $('[data-resume]');
+      const text = {
+        attached: 'Resume attached',
+        check: 'Resume handed to the upload box: check it',
+        'not-found': 'Resume not attached: upload it yourself',
+        'no-resume': 'No resume saved in the extension',
+        'wrong-type': 'Upload box does not take your resume’s file type',
+      }[status];
+      el.hidden = !text;
+      el.setAttribute('data-s', status || '');
+      el.textContent = text ? `${status === 'attached' ? '✓' : '!'}  ${text}` : '';
     },
     message(text, tone = '') {
       const m = $('[data-m]');

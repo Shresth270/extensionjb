@@ -6,9 +6,17 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "test": "node build.mjs && node --test --test-concurrency=1 tests/engine.test.cjs tests/extension.e2e.test.cjs"
+    "test": "node build.mjs && node --test --test-concurrency=1 tests/engine.test.cjs tests/ai.test.cjs tests/extension.e2e.test.cjs tests/ai-resume.e2e.test.cjs tests/gforms.e2e.test.cjs tests/careers.e2e.test.cjs"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "@headlessui/react": "^2.2.10",
+    "esbuild": "^0.24.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-select": "^5.10.2"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^6.5.438"
   }
 }

@@ -37,13 +37,27 @@ function resolve(key, profile, ctx = {}) {
     case 'addressLine2':
       return text(address.line2, 'No second address line in your profile');
     case 'currentLocation': {
+      // a list of cities: just the city
+      if (['select', 'radio', 'combobox', 'multiselect'].includes(ctx && ctx.controlType)) return text(address.city, 'City is missing from your profile');
       const parts = [address.city, address.state, address.country].filter(Boolean);
       return text(parts.join(', '), 'City is missing from your profile');
     }
     case 'college':
       return text(ed.college, 'College is missing from your profile');
-    case 'degree':
-      return text(ed.degree, 'Degree is missing from your profile');
+    case 'degree': {
+      // "B.Tech" picks "Bachelor's degree" in a list of degree levels
+      const r = text(ed.degree, 'Degree is missing from your profile');
+      return r.value ? { ...r, optionKind: 'degree' } : r;
+    }
+    // where you studied (not where you live, not where you worked)
+    case 'eduCity':
+      return text(ed.city, 'The city of your college is not in your profile');
+    case 'eduState':
+      return text(ed.state, 'The state of your college is not in your profile');
+    case 'eduCountry': {
+      const r = text(ed.country, 'The country of your college is not in your profile');
+      return r.value ? { ...r, optionKind: 'country' } : r;
+    }
     case 'fieldOfStudy':
       return text(ed.branch, 'Branch / major is missing from your profile');
     case 'cgpa':

@@ -18,8 +18,8 @@ const ABBREVIATIONS = [
   [/\bpin ?code\b/g, 'postal code'],
   [/\bpincode\b/g, 'postal code'],
   [/\bpost ?code\b/g, 'postal code'],
-  [/\bcountry\/region\b/g, 'country'],
-  [/\bstate\/province\b/g, 'state'],
+  [/\bcountry ?(\/|or) ?region\b/g, 'country'],
+  [/\bstate ?(\/|or) ?province\b/g, 'state'],
   [/\borg(anisation|anization)?\b/g, 'company'],
   [/\bfto\b/g, 'flight training organisation'],
   [/\bmtow\b/g, 'maximum take off weight'],
@@ -32,9 +32,12 @@ function collapse(s) {
 }
 
 // "First Name *" -> "first name"; "Fixed Annual Pay (in INR)" -> "fixed annual pay"
+// "Résumé" -> "resume": accents folded so the dictionary's words match.
+const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 function normalizeLabel(text) {
   if (!text) return '';
-  let s = String(text).toLowerCase();
+  let s = fold(text).toLowerCase();
   s = s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
   s = s.replace(/\(\s*(required|mandatory|optional|in inr|inr|in months|in years|kgs?|hrs?)\s*\)/g, ' $1 ');
   s = s.replace(/\*/g, ' ');
@@ -50,7 +53,7 @@ function normalizeLabel(text) {
 function normalizeOption(text) {
   if (text === null || text === undefined) return '';
   return collapse(
-    String(text)
+    fold(text)
       .toLowerCase()
       .replace(/[‘’]/g, "'")
       .replace(/[()[\],.:;_-]+/g, ' ')

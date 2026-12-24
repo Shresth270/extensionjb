@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insert file (test picker)</title>
+<style>
+  body { font-family: Roboto, Arial, sans-serif; margin: 0; padding: 16px; }
+  [role='tablist'] { display: flex; gap: 16px; border-bottom: 1px solid #ddd; margin-bottom: 16px; }
+  [role='tab'] { padding: 8px; cursor: pointer; }
+  [role='tab'][aria-selected='true'] { border-bottom: 3px solid #1a73e8; }
+  #drop { border: 2px dashed #aaa; padding: 30px; text-align: center; margin-bottom: 12px; }
+  .btn { display: inline-block; border: 1px solid #1a73e8; border-radius: 4px; padding: 8px 16px; cursor: pointer; color: #1a73e8; }
+  .btn[aria-disabled='true'] { opacity: 0.4; }
+</style>
+</head>
+<body>
+<div role="tablist">
+  <div role="tab" tabindex="0" id="tabRecent" aria-selected="false">Recent</div>
+  <div role="tab" tabindex="0" id="tabUpload" aria-selected="false">Upload</div>
+</div>
+<div id="viewRecent" hidden><p>No recent files.</p></div>
+<div id="viewUpload" hidden>
+  <div id="drop">Drag a file here</div>
+  <div style="margin: 8px 0">or</div>
+  <div role="button" tabindex="0" class="btn" id="browse">Browse</div>
+  <div id="chosen" style="margin: 12px 0"></div>
+  <div role="button" tabindex="0" class="btn" id="up" aria-disabled="true">Upload</div>
+</div>
+<script>
+  // mode: static (a hidden file box is there), dynamic (Browse makes one and
+  // clicks it), drop (only the drop area takes files), nested (the picker is
+  // a frame inside this frame, at another path)
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode') || 'static';
+  if (mode === 'nested') {
+    document.body.innerHTML = '<iframe id="inner" style="width:100%;height:400px;border:0" title="Upload"></iframe>';
+    document.getElementById('inner').src = '/inner/upload-view?mode=static&start=upload';
+    window.addEventListener('message', (e) => parent.postMessage(e.data, '*'));
+    throw new Error('nested picker: the inner frame does the work');
+  }
+  let picked = null;
+  const show = (which) => {
+    tabRecent.setAttribute('aria-selected', String(which === 'recent'));
+    tabUpload.setAttribute('aria-selected', String(which === 'upload'));
+    viewRecent.hidden = which !== 'recent';
+    viewUpload.hidden = which !== 'upload';
+    if (which === 'upload' && mode === 'static' && !document.getElementById('fi')) {
+      const i = document.createElement('input');
+      i.type = 'file';
+      i.id = 'fi';
+      i.accept = '.pdf,.doc,.docx';
+      i.style.display = 'none';
+      i.addEventListener('change', () => i.files[0] && choose(i.files[0]));
+      viewUpload.appendChild(i);
+    }
+  };
+  tabRecent.onclick = () => show('recent');
+  tabUpload.onclick = () => show('upload');
+  show(q.get('start') === 'upload' ? 'upload' : 'recent');
+
+  function choose(file) {
+    picked = file;
+    chosen.textContent = 'Selected: ' + file.name;
+    up.setAttribute('aria-disabled', 'false');
+  }
+  browse.onclick = () => {
+    if (mode === 'dynamic') {
+      const i = document.createElement('input');
+      i.type = 'file';
+      i.accept = '.pdf,.doc,.docx';
+      i.addEventListener('change', () => i.files[0] && choose(i.files[0]));
+      i.click();
+    } else if (mode === 'static') document.getElementById('fi').click();
+  };
+  drop.addEventListener('dragover', (e) => e.preventDefault());
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files[0]) choose(e.dataTransfer.files[0]);
+  });
+  up.onclick = () => {
+    if (up.getAttribute('aria-disabled') === 'true' || !picked) return;
+    parent.postMessage({ type: 'picked', name: picked.name, size: picked.size }, '*');
+  };
+</script>
+</body>
+</html>

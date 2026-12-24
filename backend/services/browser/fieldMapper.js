@@ -105,7 +105,7 @@ function formatForControl(field, resolved, ctx) {
     const doc = value;
     if (field.accept) {
       const accepted = field.accept.toLowerCase().split(',').map((s) => s.trim());
-      const ok = accepted.some((a) => a === doc.extension || (a.endsWith('/*') && doc.mimeType.startsWith(a.slice(0, -1))) || a === doc.mimeType);
+      const ok = accepted.some((a) => a === '*' || a === '*/*' || a === doc.extension || (a.endsWith('/*') && doc.mimeType.startsWith(a.slice(0, -1))) || a === doc.mimeType);
       if (!ok) return { error: `The portal accepts ${field.accept}; the selected document is ${doc.extension}` };
     }
     return { fill: { kind: 'file', documentId: String(doc._id), filePath: doc.filePath, name: doc.originalName }, display: `${doc.label} (${doc.originalName})` };
@@ -155,7 +155,7 @@ function formatForControl(field, resolved, ctx) {
     if (!m.option) return { error: m.reason || 'Could not identify option' };
     return { fill: { kind: 'option', option: m.option }, display: m.option.label };
   }
-  if (ct === 'combobox') return { fill: { kind: 'combobox', text }, display: text };
+  if (ct === 'combobox') return { fill: { kind: 'combobox', text, ...(optionKind && optionKind !== 'generic' ? { optionKind } : {}) }, display: text };
   if (ct === 'multiselect') {
     const wanted = text.split(',').map((s) => s.trim()).filter(Boolean);
     const picks = wanted.map((w) => matchOption(w, field.options, 'generic').option);

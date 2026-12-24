@@ -25,7 +25,8 @@ h3:first-child { border-top: 0; padding-top: 0; margin-top: 8px; }
 .field.inline { flex-direction: row; align-items: center; gap: 12px; margin: 10px 0; }
 .field label { font-size: 12.5px; font-weight: 600; color: #374151; }
 .field .sens { font-weight: 500; color: #9a6700; font-size: 11px; margin-left: 4px; }
-input[type=text], input[type=email], input[type=tel], input[type=url], input[type=number], input[type=date], input[type=month], input[type=search], select, textarea {
+[hidden] { display: none !important; }
+input:not([type]), input[type=password], input[type=text], input[type=email], input[type=tel], input[type=url], input[type=number], input[type=date], input[type=month], input[type=search], select, textarea {
   font: inherit; color: inherit; padding: 8px 10px; border: 1px solid #cfd4da; border-radius: 8px; background: #fff; width: 100%; min-width: 0; }
 textarea { min-height: 70px; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.35); border-color: var(--blue); }
@@ -49,3 +50,15 @@ table.mem { width: 100%; border-collapse: collapse; }
 .mem td.q { width: 34%; } .mem td.a { width: 36%; } .mem td.w { color: var(--muted); font-size: 12.5px; } .mem td.u { color: var(--muted); font-variant-numeric: tabular-nums; }
 .mem td.a textarea { min-height: 38px; padding: 6px 8px; }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } nav { display: none; } }
+
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover { background: #1d4ed8; }
+.btn:disabled { opacity: .55; cursor: default; }
+.doc-read { font-size: 13px; }
+.doc-read.ok { color: #18794e; } .doc-read.err { color: var(--red); }
+.resume-actions { margin-top: 14px; }
+.key-row { display: flex; gap: 8px; align-items: center; }
+input[type=range] { width: 100%; accent-color: var(--blue); }
+.small { font-size: 12.5px; }
+.from-resume { background: #f5f3ff !important; border-color: #a78bfa !important; }
+.msg-ok { color: #18794e; } .msg-err { color: var(--red); }

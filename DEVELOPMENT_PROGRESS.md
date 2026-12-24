@@ -108,6 +108,98 @@ npm test   (backend)
 - Fills React / Angular / UI5 forms through native setters and events, plus custom and hidden dropdowns, file uploads, cross-site form iframes, collapsed sections and Add blocks. Ad, chat, payment and cookie-banner frames are skipped.
 - Tests: 16 (engine; the real extension in Chrome against the mock portal, a React form, custom dropdowns and an iframe). Backend still 173/173.
 
+## Extension: dropdowns, radios and resume upload on real sites
+
+Reported: dropdowns left blank (also ones answered and stored before), radios not chosen, resume not uploaded. All reproduced on a test page of real-site widgets, and all fixed. The earlier version fails every one of these; the new one fills them all.
+
+- **Dropdowns:**
+  - List buttons (Workday, Headless UI, MUI v4) are now read as dropdowns.
+  - A dropdown labelled by its own text keeps the same label with or without a value, so a stored answer matches again. That covers MUI / Headless UI `aria-labelledby` pointing at the control itself, and Workday's "Country Select One Required".
+  - Type-to-search boxes (react-select) are read by the value they show, not by their emptied input. Before, the pick looked failed and was never stored.
+  - Lists that load after another answer are retried.
+  - Icon glyphs and zero-width spaces are ignored.
+  - A dropdown left open by the site is closed properly.
+- **Radios:**
+  - Each choice's words now come from the choice itself (text after the radio). Before, every choice took the group's question or name, so no answer could match.
+  - The question is found when it is a plain `<label>` before the choices.
+  - `role="radio"` groups and Yes / No toggle buttons are supported.
+- **Resume:**
+  - File inputs hidden inside an upload area (no `<form>`) are found.
+  - A generic upload label ("Attach", "Browse") is read from its heading or surroundings ("Resume/CV" → resume, "Cover Letter" → cover letter).
+  - An upload is not reported as failed when the widget empties its input after reading the file.
+  - `accept="*/*"` is accepted.
+  - The bar says when no resume is saved in the extension.
+- **Shared code:** the website uses the same inspector, and the label fixes apply to it too. Website tests: 173/173 (one email test had fixed dates that expired; it now uses times relative to the run).
+
+## Extension rebuilt around the resume and AI
+
+Asked for:
+- dropdowns filled from the resume and memory, with AI choosing the valid option, empty when not confident;
+- radio buttons the same way;
+- resume upload that works;
+- the bot taking its data from the resume.
+
+What changed:
+- **Resume first.**
+  - The profile page reads the resume's text inside the extension: PDF with pdf.js; .docx by unzipping it (fflate); .txt and .rtf directly.
+  - It fills the empty profile fields from that text. With AI it reads every section, education and experience included. Without AI it takes the details with an unmistakable form (email, phone, links, name, CGPA, skills).
+  - What you typed is never overwritten. Values read from the resume are shaded violet until you edit them.
+- **AI step** (`shared/ai.js`, `shared/aiPrompts.js`, `content/index.js`):
+  - Providers: Gemini, OpenAI, Anthropic or OpenAI-compatible, with your own key.
+  - After the rules and memory, the open dropdowns, radios, multi-selects, tick boxes and short text fields go to the AI. It gets your profile, resume text, earlier answers and the numbered options.
+  - It answers only from facts and never infers identity details. Every answer is checked (option exists, number is a number, date is a date) and filled only above your confidence level (default 75%). The rest stay empty with the AI's best guess shown. (Since 20 December: best guesses are filled too, see below.)
+  - Violet marks show AI answers. Corrections are stored to memory.
+  - Not-applicable fields, declarations, consent, passwords, codes, files and long answers never go to the AI. Answers kept for other companies are not sent. Page text is treated as data, not instructions.
+- **Resume upload** (`content/resumeUpload.js`, `shared/armUpload.js`), four ways:
+  - the best file input, also hidden ones and ones in shadow DOM;
+  - upload buttons that create their file input on click, answered for a few seconds in the page's own context;
+  - upload pop-ups, with their Upload button pressed;
+  - drag-and-drop areas.
+  - Each is checked by the file name appearing on the page. Inputs inside closed pop-ups are not used. Buttons that would send the application or leave the page are never pressed. The bar shows the result.
+- **Tests:** 36 extension tests (18 new), with a fake OpenAI-compatible AI server, a real PDF printed by Chrome, a .docx, and five upload styles. Website: 173/173.
+
+### Extension: Google Forms and AI best guesses (20 December 2026)
+
+Reported on a real Google Form: radios and 1–5 scales were not marked red, tick boxes and the dropdown were left alone, a required date ("Earliest available start date *") was marked optional, optional questions were left blank instead of getting the AI's most likely answer, and the resume was not uploaded through "Add file".
+
+What changed:
+- **Questions drawn with boxes** (`pageInspector.js`, rich mode only, so the website bot is unchanged):
+  - `role="radio"` choices are grouped by their `radiogroup`, or by the smallest box holding them inside one question; linear scales are radios labelled 1–5;
+  - `role="checkbox"` lists become one "select all" question; a single one is a tick box; the "Other:" box belongs to its question and is never marked, asked or stored;
+  - list-box dropdowns (`role="listbox"` with `aria-expanded`) are dropdowns; their pop-up options are found as the options that appeared after the click;
+  - a control whose own label is generic ("Date", "Your answer", "Choose") takes its question's title (one heading inside a one-question box);
+  - required also from a * in the title (also one drawn by CSS), a "Required question" mark, a `required` class, or a "This is a required question" line.
+- **Rules:** "Which city are you based in?" gives the city from the profile, and "Earliest available start date" the joining date.
+- **AI best guesses** (`aiPrompts.js`, `content/index.js`, options page): the AI gives its most likely answer whenever the facts give a basis, with an honest confidence (skill ratings from how the resume shows the skill, "select all" from the resume, never "None of the above" with other choices). Sure answers (default 75%) and best guesses (from 45%) are filled and marked violet; the bar counts the guesses and Next to check says "AI's best guess (55% sure, …)". A setting turns guesses off.
+- **Resume through a picker frame** (`resumeUpload.js`, `background.js`): after "Add file", the frame it opened (and frames inside it) gets the content script; there the resume goes into the picker's file box, through its Browse button, or onto its "Drag a file here" area, and its Upload button is pressed. The form then shows the file.
+- Choice groups get their outline on a block box (Google Forms wraps choices in an inline span); page changes during Start no longer trigger a second fill pass.
+- **Tests:** 42 extension tests, including a copy of a Google Form's structure with a picker on another origin (file box, Browse-only, drop-only, nested frame). Website: 173/173.
+
+Same day, second report from the real form: the Mumbai Yes / No question was still neither red nor yellow, and the resume still wasn't uploaded. The real page can't be opened from here, so the fixes cover the ways it can differ from the copy, and add a report to see the real structure:
+- **Choices** (`pageInspector.js`, rich mode): a `role="radio"` whose own box has no size (drawn by a child or its label) counts as shown; real radios and tick boxes hidden for styling inside a visible label count too (not hidden form-post copies marked `aria-hidden`); native radio groups take their question's title and required mark. A native group without a named box is outlined as a whole.
+- **Safety net** (`content/index.js`): a required question box (one heading with a * or a "Required question" mark, and a control in it) where nothing was read as a field is outlined red and counted; the bar says the extension couldn't read it. Touching it turns it blue.
+- **Resume** (`resumeUpload.js`):
+  - the page shows the file only when the name newly appears: before, a question saying "CV/Resume" counted as a file called Resume.pdf, so the upload was skipped as "already there";
+  - after an upload button, a 15-second watch for what it opens: the page asking for a file, a new file box, a big new frame (only frames that size or in a dialog), or a pop-up drawn on the page with a Browse button or a drop area, then its Upload button;
+  - a pop-up's own Upload button is pressed before trusting a name the pop-up shows;
+  - inside a picker frame: up to 10 s for it to load, its Upload tab, its file box, its Browse button, its drop area;
+  - every step is recorded.
+- **Copy page details** (popup): the fields found and their marks, the structure of choice controls, headings, list items, buttons and frames (tags, classes, roles, ARIA, sizes), and the resume steps. No typed values, no key.
+- **Tests:** 44 extension tests. Website: 173/173.
+
+### Extension: big-company application forms (20 December 2026)
+
+Reported on a large company's careers form (behind its sign-in, so not opened from here): the résumé wasn't uploaded, Degree stayed empty though the profile says B.Tech, Country / City / State under Work experience weren't filled and can differ from the university's and from home, and the skills box was ignored.
+
+What changed:
+- **Accents** (`backend/utils/normalize.js`, `resumeUpload.js`, `pageInspector.js`): "Résumé" reads as "resume" everywhere, so "Upload résumé" is found as the upload button. "Country / Region" and "State / Province" with spaces read as Country and State.
+- **Upload menus** (`resumeUpload.js`): after the upload button, a new menu of sources gets its computer entry ("Upload from computer"), with the file-chooser request answered by the resume; cloud drives, links and profiles are never chosen.
+- **Degree levels** (`optionMatcher.js` kind `degree`, extension resolver): B.Tech / B.E. / BSc → bachelor's, M.Tech / MSc → master's (not MBA), PhD → doctorate, 12th → high school; the option naming the level in words wins over abbreviations. Dropdowns read only when opened keep the kind (`fill.optionKind`).
+- **Places by section** (extension dictionary and resolvers): Education → `eduCountry` / `eduState` / `eduCity` from new profile fields (College city / state / country, also read from the resume by AI); Work experience → the job's place (existing `workCountry` / `workState` / `workCity`); home country / state / city / location stay out of education sections.
+- **Skills chips** (`dom.js` `fillTags`, `content/index.js`): a skills box with suggestions gets each profile skill typed and picked (free-text boxes: Enter); chips already there are skipped; the field reads as the skills it shows. New label patterns ("What skills would you like to add…").
+- **Material selects** (`pageInspector.js`, `dom.js`): when aria-labelledby names only nodes inside the box, all but the last are the label and the last is the chosen text; the label is no longer read as a value.
+- **Tests:** 47 extension tests (a careers page with all of the above; unit tests for degree levels and section places). Older tests that relied on B.Tech not matching a list now use a degree no level covers. Website: 173/173.
+
 ## Known limitations and next steps
 
 1. **Formal Education / Fresher sections:** the requested profile has no education category, so these sections are left empty, with a reason shown. Adding `education[]` to the profile would be the next improvement.
